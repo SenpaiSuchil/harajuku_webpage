@@ -1,0 +1,229 @@
+{
+  "assets": [
+    {
+      "name": "home-1",
+      "file": "../../static/mock/foto1.jpg",
+      "key": "seed/home/hero-1.jpg",
+      "alt_text": "Harajuku Pals GDL, imagen editorial uno"
+    },
+    {
+      "name": "home-2",
+      "file": "../../static/mock/foto2.jpg",
+      "key": "seed/home/hero-2.jpg",
+      "alt_text": "Harajuku Pals GDL, imagen editorial dos"
+    },
+    {
+      "name": "home-3",
+      "file": "../../static/mock/foto3.jpg",
+      "key": "seed/home/hero-3.jpg",
+      "alt_text": "Harajuku Pals GDL, imagen editorial tres"
+    },
+    {
+      "name": "fashion-gyaru",
+      "file": "../../static/mock/fashion-6.jpg",
+      "key": "seed/fashion/gyaru-guadalajara.jpg",
+      "alt_text": "Coord Gyaru fotografiado en Guadalajara"
+    },
+    {
+      "name": "fashion-lolita",
+      "file": "../../static/mock/fashion-1.jpg",
+      "key": "seed/fashion/lolita-centro.jpg",
+      "alt_text": "Coord Lolita clásico en el centro de Guadalajara"
+    },
+    {
+      "name": "fashion-decora",
+      "file": "../../static/mock/fashion-2.jpg",
+      "key": "seed/fashion/guia-decora.jpg",
+      "alt_text": "Ejemplo de capas y accesorios del estilo Decora"
+    },
+    {
+      "name": "fashion-jirai",
+      "file": "../../static/mock/fashion-3.jpg",
+      "key": "seed/fashion/jirai-concierto.jpg",
+      "alt_text": "Coord Jirai Kei para un concierto"
+    },
+    {
+      "name": "beauty-romand",
+      "file": "../../static/mock/beauty-1.jpg",
+      "key": "seed/beauty/romand-tint.jpg",
+      "alt_text": "Presentación del labial Rom&nd Juicy Lasting Tint"
+    },
+    {
+      "name": "beauty-skincare",
+      "file": "../../static/mock/beauty-3.jpg",
+      "key": "seed/beauty/skincare-piel-mixta.jpg",
+      "alt_text": "Productos para una rutina de skincare de piel mixta"
+    },
+    {
+      "name": "snap-featured",
+      "file": "../../static/mock/snap-featured.jpg",
+      "key": "seed/snap/parque-agua-azul.jpg",
+      "alt_text": "Sesión Snap de Harajuku Pals en Parque Agua Azul"
+    },
+    {
+      "name": "snap-centro",
+      "file": "../../static/mock/snap-1.jpg",
+      "key": "seed/snap/centro-historico.jpg",
+      "alt_text": "Sesión Snap en el Centro Histórico de Guadalajara"
+    },
+    {
+      "name": "snap-meetup",
+      "file": "../../static/mock/snap-2.jpg",
+      "key": "seed/snap/coord-meetup.jpg",
+      "alt_text": "Coord Meetup de Harajuku Pals en Chapultepec"
+    }
+  ],
+  "entries": [
+    {
+      "section": "fashion",
+      "kind": "article",
+      "slug": "el-regreso-del-gyaru-en-guadalajara",
+      "title": "El regreso del Gyaru en Guadalajara",
+      "excerpt": "Del kogal noventero al gyaru moderno: una mirada a la escena local.",
+      "body_html": "<p>Contenido de demostración sobre el regreso del Gyaru en Guadalajara.</p><h2>Una comunidad viva</h2><p>Reemplaza este texto antes de usar el manifiesto como contenido real.</p>",
+      "cover_asset": "fashion-gyaru",
+      "author_name": "Harajuku Pals",
+      "category": "Gyaru",
+      "category_slug": "gyaru",
+      "tags": ["gyaru", "gdl", "demo"],
+      "credits": [],
+      "details": {},
+      "published_at": "2026-10-15T18:00:00-06:00",
+      "is_featured": true,
+      "is_published": true
+    },
+    {
+      "section": "fashion",
+      "kind": "coord",
+      "slug": "coord-lolita-clasico-en-el-centro",
+      "title": "Coord: Lolita clásico en el centro",
+      "excerpt": "Un coord de demostración fotografiado en el centro de Guadalajara.",
+      "body_html": "<p>Texto editorial de demostración para el coord Lolita.</p>",
+      "cover_asset": "fashion-lolita",
+      "author_name": "Harajuku Pals",
+      "category": "Lolita",
+      "category_slug": "lolita",
+      "tags": ["lolita", "coord", "demo"],
+      "credits": [],
+      "details": {},
+      "published_at": "2026-10-12T18:00:00-06:00",
+      "is_featured": false,
+      "is_published": true
+    },
+    {
+      "section": "fashion",
+      "kind": "guide",
+      "slug": "como-empezar-en-decora",
+      "title": "Cómo empezar en Decora",
+      "excerpt": "Colores, capas y accesorios: una guía breve de demostración.",
+      "body_html": "<h2>Capas</h2><p>Contenido de prueba para explicar las capas.</p><h2>Accesorios</h2><p>Contenido de prueba sobre accesorios.</p>",
+      "cover_asset": "fashion-decora",
+      "author_name": "Harajuku Pals",
+      "category": "Decora",
+      "category_slug": "decora",
+      "tags": ["decora", "guia", "demo"],
+      "credits": [],
+      "details": {},
+      "published_at": "2026-10-10T17:00:00-06:00",
+      "is_featured": false,
+      "is_published": true
+    },
+    {
+      "section": "fashion",
+      "kind": "coord",
+      "slug": "coord-jirai-kei-para-concierto",
+      "title": "Coord: Jirai Kei para ir a un concierto",
+      "excerpt": "Un coord oscuro con toques rosa, creado como contenido de prueba.",
+      "body_html": "<p>Texto editorial de demostración para el coord Jirai Kei.</p>",
+      "cover_asset": "fashion-jirai",
+      "author_name": "Harajuku Pals",
+      "category": "Jirai Kei",
+      "category_slug": "jirai-kei",
+      "tags": ["jirai-kei", "coord", "demo"],
+      "credits": [],
+      "details": {},
+      "published_at": "2026-10-08T17:00:00-06:00",
+      "is_featured": false,
+      "is_published": true
+    },
+    {
+      "section": "beauty",
+      "kind": "product_review",
+      "slug": "review-romand-juicy-lasting-tint",
+      "title": "Rom&nd Juicy Lasting Tint",
+      "excerpt": "Ficha de demostración para una reseña de labial.",
+      "body_html": "<p>Texto de demostración; sustitúyelo por una reseña real.</p>",
+      "cover_asset": "beauty-romand",
+      "author_name": "Harajuku Pals",
+      "category": "Labiales",
+      "category_slug": "labiales",
+      "tags": ["beauty", "demo"],
+      "credits": [],
+      "details": {
+        "brand_name": "Rom&nd",
+        "price": {"amount": 280, "currency": "MXN", "qualifier": "exact"}
+      },
+      "published_at": "2026-10-02T16:00:00-06:00",
+      "is_featured": false,
+      "is_published": true
+    },
+    {
+      "section": "beauty",
+      "kind": "tutorial",
+      "slug": "skincare-coreano-piel-mixta",
+      "title": "Rutina de skincare para piel mixta",
+      "excerpt": "Tutorial de demostración con una estructura editorial sencilla.",
+      "body_html": null,
+      "cover_asset": "beauty-skincare",
+      "author_name": "Harajuku Pals",
+      "category": "Piel",
+      "category_slug": "piel",
+      "tags": ["skincare", "demo"],
+      "credits": [],
+      "details": {},
+      "published_at": "2026-10-06T16:00:00-06:00",
+      "is_featured": false,
+      "is_published": true
+    }
+  ],
+  "snaps": [
+    {
+      "slug": "snap-parque-agua-azul-demo",
+      "title": "Snap Session — Parque Agua Azul",
+      "cover_asset": "snap-featured",
+      "occurred_on": "2026-10-15",
+      "location": "Parque Agua Azul",
+      "photo_count": 42,
+      "is_featured": true,
+      "is_published": true,
+      "published_at": "2026-10-16T18:00:00-06:00"
+    },
+    {
+      "slug": "snap-centro-historico-demo",
+      "title": "Snap Session — Centro Histórico",
+      "cover_asset": "snap-centro",
+      "occurred_on": "2026-10-02",
+      "location": "Centro GDL",
+      "photo_count": 28,
+      "is_featured": false,
+      "is_published": true,
+      "published_at": "2026-10-03T18:00:00-06:00"
+    },
+    {
+      "slug": "snap-coord-meetup-demo",
+      "title": "Snap Session — Coord Meetup",
+      "cover_asset": "snap-meetup",
+      "occurred_on": "2026-09-18",
+      "location": "Chapultepec",
+      "photo_count": 35,
+      "is_featured": false,
+      "is_published": true,
+      "published_at": "2026-09-19T18:00:00-06:00"
+    }
+  ],
+  "home_hero": [
+    {"slot": 1, "asset": "home-1", "is_enabled": true},
+    {"slot": 2, "asset": "home-2", "is_enabled": true},
+    {"slot": 3, "asset": "home-3", "is_enabled": true}
+  ]
+}

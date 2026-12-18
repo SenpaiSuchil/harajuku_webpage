@@ -1,58 +1,35 @@
--- ============================================================================
--- PostgreSQL Database Initialization Script for Harajuku GDL
--- ============================================================================
--- Este script crea las tablas y usuarios necesarios para la aplicación.
--- NO incluye datos de ejemplo - es solo esquema.
---
--- Uso:
---   1. Copiar a init-db.sql en el directorio del proyecto
---   2. Docker Compose ejecutará automáticamente al iniciar PostgreSQL
---   3. El usuario debe tener permisos de creación de tablas
---
--- Seguridad:
---   - El usuario 'harajuku_reader' tiene acceso LIMITADO (solo SELECT)
---   - El usuario 'harajuku_admin' es para migraciones y carga de contenido
--- ============================================================================
+-- Harajuku GDL: esquema editorial y permisos.
+-- Los roles y sus contraseñas se preparan en init-db.sh o scripts/bootstrap_db.py.
+-- Este archivo no contiene variables de shell ni datos editoriales.
 
--- ============================================================================
--- USUARIOS Y PERMISOS
--- ============================================================================
-
--- Usuario para lectura de la aplicación (usado por Flask)
--- Se crea con un DO block porque el usuario se crea en el entrypoint
--- Pero podemos definir el rol aquí
-
--- Rol para lectura de la aplicación
-CREATE ROLE harajuku_reader WITH LOGIN PASSWORD '${POSTGRES_PASSWORD}' INHERIT;
-
--- Rol administrador para migraciones y carga de contenido
-CREATE USER harajuku_admin WITH PASSWORD '${POSTGRES_ADMIN_PASSWORD:-change_me_immediately}' VALID UNTIL 'infinity';
-GRANT harajuku_admin TO postgres;
-
--- ============================================================================
--- TABLA: media_assets
--- Metadatos de imágenes y PDFs almacenados en MinIO
--- ============================================================================
 CREATE TABLE IF NOT EXISTS media_assets (
     id              BIGSERIAL PRIMARY KEY,
-    bucket          TEXT NOT NULL CHECK (bucket = '${MINIO_BUCKET:-harajuku-public}'),
-    object_key      TEXT NOT NULL,
+    bucket          TEXT NOT NULL CONSTRAINT media_assets_bucket_nonempty CHECK (bucket <> ''),
+    object_key      TEXT NOT NULL CHECK (object_key <> ''),
     alt_text        TEXT NOT NULL,
     mime_type       TEXT,
-    width           INTEGER,
-    height          INTEGER,
-    created_at      TIMESTAMPTZ DEFAULT NOW(),
+    width           INTEGER CHECK (width IS NULL OR width > 0),
+    height          INTEGER CHECK (height IS NULL OR height > 0),
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT unique_media_assets UNIQUE (bucket, object_key)
 );
 
--- Índices para media_assets
 CREATE INDEX IF NOT EXISTS idx_media_assets_bucket ON media_assets(bucket);
 CREATE INDEX IF NOT EXISTS idx_media_assets_object_key ON media_assets(object_key);
 
--- ============================================================================
--- TABLA: entries
--- Contenido editorial (fashion, beauty, product reviews)
--- ============================================================================
+-- Repara instalaciones que llegaron a crear el CHECK con una variable de bucket sin expandir.
+ALTER TABLE media_assets DROP CONSTRAINT IF EXISTS media_assets_bucket_check;
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'media_assets'::regclass AND conname = 'media_assets_bucket_nonempty'
+    ) THEN
+        ALTER TABLE media_assets
+            ADD CONSTRAINT media_assets_bucket_nonempty CHECK (bucket <> '');
+    END IF;
+END $$;
+
 CREATE TABLE IF NOT EXISTS entries (
     id                  BIGSERIAL PRIMARY KEY,
     section             TEXT NOT NULL,
@@ -65,29 +42,23 @@ CREATE TABLE IF NOT EXISTS entries (
     author_name         TEXT,
     category            TEXT,
     category_slug       TEXT,
-    tags                JSONB NOT NULL DEFAULT '[]',
-    credits             JSONB NOT NULL DEFAULT '[]',
-    details             JSONB NOT NULL DEFAULT '{}',
+    tags                JSONB NOT NULL DEFAULT '[]'::jsonb,
+    credits             JSONB NOT NULL DEFAULT '[]'::jsonb,
+    details             JSONB NOT NULL DEFAULT '{}'::jsonb,
     published_at        TIMESTAMPTZ NOT NULL,
     is_featured         BOOLEAN NOT NULL DEFAULT FALSE,
     is_published        BOOLEAN NOT NULL DEFAULT FALSE,
-    created_at          TIMESTAMPTZ DEFAULT NOW(),
-    updated_at          TIMESTAMPTZ DEFAULT NOW()
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Restricción única por sección y slug
 CREATE UNIQUE INDEX IF NOT EXISTS idx_entries_section_slug ON entries(section, slug);
-
--- Índices recomendados según docs/content-schema.md
-CREATE INDEX IF NOT EXISTS idx_entries_section_published ON entries(section, is_published, is_featured, published_at DESC);
+CREATE INDEX IF NOT EXISTS idx_entries_section_published
+    ON entries(section, is_published, is_featured, published_at DESC);
 CREATE INDEX IF NOT EXISTS idx_entries_category_slug ON entries(section, category_slug);
 CREATE INDEX IF NOT EXISTS idx_entries_kind ON entries(section, kind);
-CREATE INDEX IF NOT EXISTS idx_entries_tags ON entries USING GIN (tags);
+CREATE INDEX IF NOT EXISTS idx_entries_tags ON entries USING GIN(tags);
 
--- ============================================================================
--- TABLA: snap_sessions
--- Sesiones de fotos/coberturas de Snapchat/Instagram
--- ============================================================================
 CREATE TABLE IF NOT EXISTS snap_sessions (
     id              BIGSERIAL PRIMARY KEY,
     slug            TEXT UNIQUE,
@@ -95,48 +66,34 @@ CREATE TABLE IF NOT EXISTS snap_sessions (
     cover_media_id  BIGINT REFERENCES media_assets(id) ON DELETE SET NULL,
     occurred_on     DATE NOT NULL,
     location        TEXT,
-    photo_count     INTEGER,
+    photo_count     INTEGER CHECK (photo_count IS NULL OR photo_count >= 0),
     is_featured     BOOLEAN NOT NULL DEFAULT FALSE,
     is_published    BOOLEAN NOT NULL DEFAULT FALSE,
     published_at    TIMESTAMPTZ,
-    created_at      TIMESTAMPTZ DEFAULT NOW(),
-    updated_at      TIMESTAMPTZ DEFAULT NOW()
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Índice recomendado según docs/content-schema.md
-CREATE INDEX IF NOT EXISTS idx_snap_sessions_published_featured ON snap_sessions(is_published, is_featured, occurred_on DESC);
+CREATE INDEX IF NOT EXISTS idx_snap_sessions_published_featured
+    ON snap_sessions(is_published, is_featured, occurred_on DESC);
 
--- ============================================================================
--- TABLA: home_hero
--- Sección de banner principal en la página de inicio
--- ============================================================================
 CREATE TABLE IF NOT EXISTS home_hero (
     media_id        BIGINT PRIMARY KEY REFERENCES media_assets(id) ON DELETE CASCADE,
     sort_order      INTEGER NOT NULL DEFAULT 0,
     is_enabled      BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at      TIMESTAMPTZ DEFAULT NOW()
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Índice para ordenamiento
 CREATE INDEX IF NOT EXISTS idx_home_hero_sort_order ON home_hero(sort_order);
 
--- ============================================================================
--- VISTAS PARA CONSULTA COMÁTICA
--- ============================================================================
-
--- Vista para entries con información de media
 CREATE OR REPLACE VIEW entries_with_media AS
 SELECT
     e.*,
     m.bucket AS cover_bucket,
     m.object_key AS cover_key,
     m.alt_text AS cover_alt
-FROM entries e
-LEFT JOIN media_assets m ON m.id = e.cover_media_id;
-
--- ============================================================================
--- TRIGGERS PARA timestamps automáticos
--- ============================================================================
+FROM entries AS e
+LEFT JOIN media_assets AS m ON m.id = e.cover_media_id;
 
 CREATE OR REPLACE FUNCTION update_updated_at_column()
 RETURNS TRIGGER AS $$
@@ -144,50 +101,47 @@ BEGIN
     NEW.updated_at = NOW();
     RETURN NEW;
 END;
-$$ language 'plpgsql';
+$$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS update_entries_updated_at ON entries;
 CREATE TRIGGER update_entries_updated_at
     BEFORE UPDATE ON entries
-    FOR EACH ROW
-    EXECUTE FUNCTION update_updated_at_column();
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_snap_sessions_updated_at ON snap_sessions;
 CREATE TRIGGER update_snap_sessions_updated_at
     BEFORE UPDATE ON snap_sessions
-    FOR EACH ROW
-    EXECUTE FUNCTION update_updated_at_column();
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
--- ============================================================================
--- PERMISOS DE ACCESO
--- ============================================================================
+-- El usuario editorial posee las tablas; la aplicación pública solo lee.
+ALTER FUNCTION update_updated_at_column() OWNER TO harajuku_admin;
+ALTER TABLE media_assets OWNER TO harajuku_admin;
+ALTER TABLE entries OWNER TO harajuku_admin;
+ALTER TABLE snap_sessions OWNER TO harajuku_admin;
+ALTER TABLE home_hero OWNER TO harajuku_admin;
+ALTER TABLE entries_with_media OWNER TO harajuku_admin;
+ALTER SEQUENCE media_assets_id_seq OWNER TO harajuku_admin;
+ALTER SEQUENCE entries_id_seq OWNER TO harajuku_admin;
+ALTER SEQUENCE snap_sessions_id_seq OWNER TO harajuku_admin;
 
--- Permisos para harajuku_reader (usuario de la aplicación)
-GRANT CONNECT ON DATABASE ${POSTGRES_DB:-harajuku} TO harajuku_reader;
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO harajuku_reader;
-GRANT SELECT ON TABLE media_assets TO harajuku_reader;
-GRANT SELECT ON TABLE entries TO harajuku_reader;
-GRANT SELECT ON TABLE snap_sessions TO harajuku_reader;
-GRANT SELECT ON TABLE home_hero TO harajuku_reader;
-GRANT SELECT ON entries_with_media TO harajuku_reader;
-GRANT USAGE, SELECT ON SEQUENCE media_assets_id_seq TO harajuku_reader;
-GRANT USAGE, SELECT ON SEQUENCE entries_id_seq TO harajuku_reader;
-GRANT USAGE, SELECT ON SEQUENCE snap_sessions_id_seq TO harajuku_reader;
+GRANT USAGE, CREATE ON SCHEMA public TO harajuku_admin;
 
--- Permisos para harajuku_admin (usuario de migración/administración)
-GRANT ALL PRIVILEGES ON DATABASE ${POSTGRES_DB:-harajuku} TO harajuku_admin;
-GRANT ALL PRIVILEGES ON SCHEMA public TO harajuku_admin;
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM harajuku_reader;
+GRANT SELECT ON TABLE media_assets, entries, snap_sessions, home_hero TO harajuku_reader;
+GRANT SELECT ON TABLE entries_with_media TO harajuku_reader;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM harajuku_reader;
+
 GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO harajuku_admin;
 GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO harajuku_admin;
 
--- ============================================================================
--- COMENTARIOS
--- ============================================================================
+ALTER DEFAULT PRIVILEGES FOR ROLE harajuku_admin IN SCHEMA public
+    GRANT SELECT ON TABLES TO harajuku_reader;
 
-COMMENT ON TABLE media_assets IS 'Metadatos de imágenes y PDFs para la aplicación';
-COMMENT ON TABLE entries IS 'Contenido editorial publicado por la comunidad';
-COMMENT ON TABLE snap_sessions IS 'Sesiones de fotos para la sección Snap';
-COMMENT ON TABLE home_hero IS 'Banner principal en la página de inicio';
-
-COMMENT ON COLUMN entries.is_published IS 'FALSE = borrador, TRUE = publicado (condicional)';
-COMMENT ON COLUMN entries.is_featured IS 'TRUE aparece en sección destacada';
-COMMENT ON COLUMN media_assets.bucket IS 'Debe coincidir con MINIO_BUCKET del Flask';
-COMMENT ON COLUMN media_assets.object_key IS 'Ruta única para /media/<object_key>';
+COMMENT ON TABLE media_assets IS 'Metadatos de imágenes y PDFs almacenados en RustFS';
+COMMENT ON TABLE entries IS 'Contenido editorial de Fashion y Beauty';
+COMMENT ON TABLE snap_sessions IS 'Sesiones de fotos para Snap';
+COMMENT ON TABLE home_hero IS 'Imágenes ordenadas para el hero de Home';
+COMMENT ON COLUMN media_assets.bucket IS 'Debe coincidir con MINIO_BUCKET del servicio web';
+COMMENT ON COLUMN media_assets.object_key IS 'Clave privada servida como /media/<object_key>';

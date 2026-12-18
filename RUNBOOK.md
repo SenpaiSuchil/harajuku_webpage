@@ -1,5 +1,7 @@
 # Runbook de Despliegue a Producción - Harajuku GDL
 
+> La carga de contenido y el acceso administrativo vigentes están en [ADMIN_RUNBOOK.md](ADMIN_RUNBOOK.md). Las secciones antiguas de este documento que usan `mc`, `psycopg2` o exposición pública del bucket no deben ejecutarse.
+
 **Versión:** 1.0.0  
 **Fecha:** 2026-12-17  
 **Autor:** Equipo de Operaciones
@@ -137,10 +139,17 @@ cloudflared tunnel route dns harajuku-gdl pagina.harajuku.com.mx
 # Crear usuario para la aplicación (opcional, seguridad)
 sudo useradd -r -s /bin/false harajuku
 
-# Crear directorio
+# Crear directorios para datos
 sudo mkdir -p /var/www/harajuku_webpage
 sudo chown -R harajuku:harajuku /var/www/harajuku_webpage
-cd /var/www/harajuku_webpage
+
+# Crear directorios para RustFS (UID 10001)
+sudo mkdir -p /mnt/disk-hdd/harajuku_rustfs
+sudo chown -R 10001:10001 /mnt/disk-hdd/harajuku_rustfs
+
+# Crear directorios para PostgreSQL
+sudo mkdir -p /mnt/disk-hdd/harajuku_postgres
+sudo chown -R 10001:10001 /mnt/disk-hdd/harajuku_postgres
 ```
 
 ### Paso 2: Configuración de Firewall
@@ -177,15 +186,15 @@ EOF
 # Descargar imágenes base
 docker compose pull
 
-# Levantar infraestructura (solo DB y MinIO primero)
-docker compose up -d db minio
+# Levantar infraestructura (solo DB y RustFS primero)
+docker compose up -d db rustfs
 
 # Verificar estado
 docker compose ps
 
 # Verificar salud de servicios
 docker compose exec db pg_isready -U harajuku_reader
-docker compose exec minio mc ready this --insecure
+docker compose exec rustfs curl -fsS http://127.0.0.1:9000/health/ready
 ```
 
 ---
@@ -202,28 +211,28 @@ docker compose exec db psql -U harajuku_reader -d harajuku -c "\dt"
 docker compose exec db psql -U harajuku_reader -d harajuku -c "SELECT * FROM media_assets;"
 ```
 
-### Paso 2: Preparar Bucket de MinIO
+### Paso 2: Preparar Bucket de RustFS
 
 ```bash
-# Conectar con mc (MinIO Client)
-docker compose exec minio mc alias set local http://localhost:9000 $MINIO_ROOT_USER $MINIO_ROOT_PASSWORD
+# RustFS crea el bucket automáticamente, pero verificar:
+docker compose exec rustfs mc alias set local http://localhost:9000 ${MINIO_ROOT_USER} ${MINIO_ROOT_PASSWORD}
 
-# Verificar bucket
-docker compose exec minio mc bucket ls local/
+# Verificar bucket existe
+docker compose exec rustfs mc bucket ls local/
 
-# Si el bucket no existe, crearlo manualmente
-docker compose exec minio mc mb local/harajuku-public
-docker compose exec minio mc policy set download local/harajuku-public
+# Si no existe, crearlo
+docker compose exec rustfs mc mb local/harajuku-public
+# No hacer público el bucket. Usa el publicador o la consola según ADMIN_RUNBOOK.md.
 ```
 
 ### Paso 3: Subir Imágenes de Ejemplo (Opcional para pruebas)
 
 ```bash
 # Subir algunas imágenes mock para pruebas
-docker compose exec minio mc cp static/mock/ local/harajuku-public/ --recursive
+docker compose exec rustfs mc cp static/mock/ local/harajuku-public/ --recursive
 
 # Verificar upload
-docker compose exec minio mc ls local/harajuku-public/
+docker compose exec rustfs mc ls local/harajuku-public/
 ```
 
 ### Paso 4: Levantar la Aplicación Web
@@ -341,8 +350,8 @@ docker compose logs -f web
 # Ver logs de PostgreSQL
 docker compose logs -f db
 
-# Ver logs de MinIO
-docker compose logs -f minio
+# Ver logs de RustFS
+docker compose logs -f rustfs
 
 # Reiniciar servicios
 docker compose restart web
@@ -357,8 +366,8 @@ docker stats
 # Ver uso de disco por contenedor
 docker system df
 
-# Ver espacio de MinIO
-docker compose exec minio df -h /data
+# Ver espacio de RustFS
+docker compose exec rustfs df -h /data
 
 # Ver logs de aplicación
 journalctl -u docker -f
@@ -391,19 +400,19 @@ find $BACKUP_DIR -name "dump_*.sql.gz" -mtime +7 -delete
 echo "Backup completado: $BACKUP_DIR/dump_$DATE.sql.gz"
 ```
 
-### Backup de MinIO
+### Backup de RustFS
 
 ```bash
 #!/bin/bash
-# Script: backup-minio.sh
+# Script: backup-rustfs.sh
 
-BACKUP_DIR="/backups/minio"
+BACKUP_DIR="/backups/rustfs"
 DATE=$(date +%Y%m%d_%H%M%S)
 
 mkdir -p $BACKUP_DIR
 
 # Listar objetos y descargar
-docker compose exec minio mc mirror --overwrite local/harajuku-public $BACKUP_DIR/bucket_$DATE
+docker compose exec rustfs mc mirror --overwrite local/harajuku-public $BACKUP_DIR/bucket_$DATE
 
 # Comprimir
 tar -czf $BACKUP_DIR/bucket_$DATE.tar.gz -C $BACKUP_DIR bucket_$DATE
@@ -423,7 +432,7 @@ crontab -e
 
 # Añadir:
 0 2 * * * /var/www/harajuku_webpage/scripts/backup-postgres.sh >> /var/log/backup-postgres.log 2>&1
-30 2 * * * /var/www/harajuku_webpage/scripts/backup-minio.sh >> /var/log/backup-minio.log 2>&1
+30 2 * * * /var/www/harajuku_webpage/scripts/backup-rustfs.sh >> /var/log/backup-rustfs.log 2>&1
 ```
 
 ---
@@ -473,20 +482,21 @@ docker compose down -v
 docker compose up -d db
 ```
 
-### Problema: MinIO no accesible
+### Problema: RustFS no accesible
 
 ```bash
 # Verificar healthcheck
-docker compose ps minio | grep -q "healthy"
+docker compose ps rustfs | grep -q "healthy"
+docker compose exec rustfs curl -fsS http://127.0.0.1:9000/health/ready
 
 # Ver logs
-docker compose logs minio
+docker compose logs rustfs
 
 # Reiniciar
-docker compose restart minio
+docker compose restart rustfs
 
 # Verificar mc alias
-docker compose exec minio mc alias list
+docker compose exec rustfs mc alias list
 ```
 
 ### Problema: Web no carga
@@ -542,7 +552,7 @@ ls -la config/cloudflared/
 ### ✅ Después del Primer Despliegue
 
 - [ ] Verificar que PostgreSQL solo acepta conexiones desde Docker network
-- [ ] Verificar que MinIO no tiene puertos expuestos
+- [ ] Verificar que RustFS no tiene puertos expuestos
 - [ ] Probar acceso vía Cloudflare Tunnel
 - [ ] Verificar que media sirve correctamente
 - [ ] Configurar backups automáticos
@@ -581,8 +591,8 @@ __pycache__/
 # Acceso a PostgreSQL desde host
 docker compose exec db psql -U harajuku_reader -d harajuku
 
-# Acceso a MinIO desde host
-docker compose exec minio /bin/sh
+# Acceso a RustFS desde host
+docker compose exec rustfs /bin/sh
 
 # Acceso a Flask (shell)
 docker compose exec web /bin/sh
@@ -616,4 +626,4 @@ services:
 
 ---
 
-**¡Listo!** Este runbook cubre el despliegue completo de Harajuku GDL a producción con PostgreSQL y MinIO privados.
+**¡Listo!** Este runbook cubre el despliegue completo de Harajuku GDL a producción con PostgreSQL y RustFS privados.

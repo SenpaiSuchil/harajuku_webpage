@@ -1,0 +1,53 @@
+{
+  "assets": [
+    {
+      "name": "portada-principal",
+      "file": "images/portada.jpg",
+      "prefix": "fashion/reemplaza-slug",
+      "alt_text": "REEMPLAZA: describe la imagen para quien no puede verla",
+      "width": 1600,
+      "height": 1200
+    }
+  ],
+  "entries": [
+    {
+      "section": "fashion",
+      "kind": "coord",
+      "slug": "reemplaza-slug",
+      "title": "REEMPLAZA: título editorial",
+      "excerpt": "REEMPLAZA: resumen breve para la tarjeta y la cabecera.",
+      "body_html": "<p>REEMPLAZA: primer párrafo.</p><h2>REEMPLAZA: subtítulo</h2><p>Segundo párrafo.</p>",
+      "cover_asset": "portada-principal",
+      "author_name": "Harajuku Pals",
+      "category": "Lolita",
+      "category_slug": "lolita",
+      "tags": ["lolita", "coord", "gdl"],
+      "credits": [
+        {
+          "role": "photography",
+          "person": {"name": "REEMPLAZA: nombre o usuario", "url": "https://example.com/reemplaza"}
+        }
+      ],
+      "details": {},
+      "published_at": "2027-01-15T18:00:00-06:00",
+      "is_featured": false,
+      "is_published": false
+    }
+  ],
+  "snaps": [
+    {
+      "slug": "reemplaza-snap-slug",
+      "title": "REEMPLAZA: título de la sesión",
+      "cover_asset": "portada-principal",
+      "occurred_on": "2027-01-10",
+      "location": "REEMPLAZA: ubicación pública",
+      "photo_count": 20,
+      "is_featured": false,
+      "is_published": false,
+      "published_at": "2027-01-15T18:00:00-06:00"
+    }
+  ],
+  "home_hero": [
+    {"slot": 1, "asset": "portada-principal", "is_enabled": false}
+  ]
+}

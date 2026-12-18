@@ -2,7 +2,7 @@
 
 ## Archivo Base: docker-compose.yml (actual)
 
-El archivo `docker-compose.yml` actual solo define el servicio `web`. Para añadir PostgreSQL y MinIO, hay dos opciones:
+El archivo `docker-compose.yml` actual solo define el servicio `web`. Para añadir PostgreSQL y RustFS (Object Storage S3-Compatible), hay dos opciones:
 
 ### Opción 1: Reemplazar el archivo (recomendado para producción)
 
@@ -27,11 +27,11 @@ docker compose -f docker-compose.yml -f docker-compose.production.yml up -d
 
 | Concepto | docker-compose.yml (actual) | docker-compose.production.yml (nuevo) |
 |----------|------------------------------|----------------------------------------|
-| Servicios | Solo `web` | `web`, `db`, `minio` |
+| Servicios | Solo `web` | `web`, `db`, `rustfs` |
 | Red | No definida | `app_network` privada |
-| Puertos db/minio | N/A | Sin exposición pública |
-| Volúmenes | Ninguno | `db_data`, `minio_data` |
-| Healthchecks | Ninguno | Definidos para db y minio |
+| Puertos db/rustfs | N/A | Sin exposición pública |
+| Volúmenes | Ninguno | `db_data`, `rustfs_data` |
+| Healthchecks | Ninguno | Definidos para db y rustfs |
 | Scripts de init | Ninguno | `init-db.sql`, `init-minio.sh` |
 
 ---
@@ -53,7 +53,7 @@ docker compose -f docker-compose.yml -f docker-compose.production.yml up -d
        CONTENT_PER_PAGE: ${CONTENT_PER_PAGE:-6}
        DATABASE_URL: ${DATABASE_URL:-}
        DATABASE_CONNECT_TIMEOUT: ${DATABASE_CONNECT_TIMEOUT:-5}
-       MINIO_ENDPOINT: ${MINIO_ENDPOINT:-minio:9000}
+       MINIO_ENDPOINT: ${MINIO_ENDPOINT:-rustfs:9000}
        MINIO_SECURE: ${MINIO_SECURE:-false}
        MINIO_BUCKET: ${MINIO_BUCKET:-harajuku-public}
        MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-}
@@ -67,7 +67,7 @@ docker compose -f docker-compose.yml -f docker-compose.production.yml up -d
 +   depends_on:
 +     db:
 +       condition: service_healthy
-+     minio:
++     rustfs:
 +       condition: service_healthy
 +   networks:
 +     - app_network
@@ -86,7 +86,7 @@ docker compose -f docker-compose.yml -f docker-compose.production.yml up -d
 +      POSTGRES_USER: ${POSTGRES_USER:-harajuku_reader}
 +      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
 +    volumes:
-+      - db_data:/var/lib/postgresql/data
++      - /mnt/disk-hdd/harajuku_postgres:/var/lib/postgresql/data
 +      - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
 +    healthcheck:
 +      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
@@ -96,55 +96,65 @@ docker compose -f docker-compose.yml -f docker-compose.production.yml up -d
 +      start_period: 30s
 +    networks:
 +      - app_network
-+    deploy:
-+      resources:
-+        limits:
-+          memory: 256M
-+          cpus: '0.25'
 +
-+  minio:
-+    image: minio/minio:latest
-+    container_name: harajuku_minio
-+    restart: unless-stopped
-+    command: server /data --console-address ":9001"
-+    environment:
-+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
++  rustfs_perms:
++    image: alpine:3.24
++    user: root
++    network_mode: none
 +    volumes:
-+      - minio_data:/data
-+      - ./init-minio.sh:/init-minio.sh:ro
-+    entrypoint: ["/bin/sh", "-c"]
-+    command: ["sh -c 'chmod +x /init-minio.sh && /init-minio.sh && minio server /data --console-address :9001'"]
++      - /mnt/disk-hdd/harajuku_rustfs:/data
++    command: ["sh", "-c", "chown -R 10001:10001 /data"]
++
++  rustfs:
++    image: rustfs/rustfs:latest
++    container_name: harajuku_rustfs
++    restart: unless-stopped
++    depends_on:
++      rustfs_perms:
++        condition: service_completed_successfully
++    environment:
++      RUSTFS_VOLUMES: /data
++      RUSTFS_ADDRESS: "0.0.0.0:9000"
++      RUSTFS_CONSOLE_ENABLE: "true"
++      RUSTFS_CONSOLE_ADDRESS: "0.0.0.0:9001"
++      RUSTFS_ACCESS_KEY: ${MINIO_ACCESS_KEY}
++      RUSTFS_SECRET_KEY: ${MINIO_SECRET_KEY}
++      RUSTFS_REGION: us-east-1
++      RUSTFS_OBS_LOGGER_LEVEL: info
++      RUSTFS_HEALTH_ENDPOINT_ENABLE: "true"
++    volumes:
++      - /mnt/disk-hdd/harajuku_rustfs:/data
 +    healthcheck:
-+      test: ["CMD", "mc", "ready", "this", "--insecure"]
-+      interval: 10s
-+      timeout: 5s
-+      retries: 5
-+      start_period: 30s
++      test:
++        - CMD
++        - sh
++        - -ec
++        - curl -fsS --connect-timeout 3 --max-time 5 http://127.0.0.1:9000/health/ready
++      interval: 30s
++      timeout: 10s
++      retries: 3
++      start_period: 40s
 +    networks:
-+      - app_network
-+    deploy:
-+      resources:
-+        limits:
-+          memory: 256M
-+          cpus: '0.25'
-
--  # PostgreSQL y MinIO se definen en la infraestructura local, sin puertos
++      app_network:
++        aliases:
++          - minio
++
+-  # PostgreSQL y RustFS se definen en la infraestructura local, sin puertos
 -  # públicos. web debe compartir su red privada de datos para usar db/minio.
 + networks:
 +   app_network:
 +     driver: bridge
 +     name: harajuku_app_network
 +     internal: false
-+
+
 +volumes:
 +  db_data:
 +    name: harajuku_db_data
 +    driver: local
-+  minio_data:
-+    name: harajuku_minio_data
++  rustfs_data:
++    name: harajuku_rustfs_data
 +    driver: local
-```
++```
 
 ---
 
@@ -160,12 +170,18 @@ docker compose -f docker-compose.yml -f docker-compose.production.yml up -d
    nano .env.production
    ```
 
-3. **Hacer backup del docker-compose actual**
+3. **Crear directorios en disco HDD con permisos correctos**
+   ```bash
+   sudo mkdir -p /mnt/disk-hdd/harajuku_rustfs /mnt/disk-hdd/harajuku_postgres
+   sudo chown -R 10001:10001 /mnt/disk-hdd/harajuku_rustfs /mnt/disk-hdd/harajuku_postgres
+   ```
+
+4. **Hacer backup del docker-compose actual**
    ```bash
    cp docker-compose.yml docker-compose.yml.backup
    ```
 
-4. **Reemplazar o añadir los servicios**
+5. **Reemplazar o añadir los servicios**
    ```bash
    # Opción A: Reemplazar completamente
    cp docker-compose.production.yml docker-compose.yml
@@ -173,17 +189,17 @@ docker compose -f docker-compose.yml -f docker-compose.production.yml up -d
    # Opción B: Editar el archivo existente y añadir los servicios
    ```
 
-5. **Crear los scripts de inicialización**
+6. **Crear los scripts de inicialización**
    ```bash
    # Los archivos init-db.sql e init-minio.sh ya están creados
    ```
 
-6. **Inicializar PostgreSQL con el script SQL**
+7. **Inicializar PostgreSQL con el script SQL**
    ```bash
    # El script se ejecuta automáticamente al iniciar el contenedor db
    ```
 
-7. **Levantar los servicios**
+8. **Levantar los servicios**
    ```bash
    docker compose down
    docker compose up -d
@@ -203,3 +219,30 @@ Para mantener compatibilidad, el docker-compose.production.yml incluye el puerto
 ```yaml
 ports: []
 ```
+
+---
+
+## ⚠️ Importante: Permisos de RustFS
+
+RustFS ejecuta como usuario `rustfs` con UID `10001`. Es **crítico** que el directorio de datos tenga los permisos correctos:
+
+```bash
+# ❌ Esto NO funciona:
+sudo chown -R 1000:1000 /mnt/disk-hdd/harajuku_rustfs
+
+# ✅ Esto SÍ funciona:
+sudo chown -R 10001:10001 /mnt/disk-hdd/harajuku_rustfs
+```
+
+Si ves el error `Volume not found`, es casi seguro un problema de permisos.
+
+---
+
+## 🔄 Cambios del README_RUSTFS.md
+
+El archivo `README_RUSTFS.md` describe la migración desde MinIO a RustFS y contiene información detallada sobre:
+
+- Configuración del command en docker-compose
+- Variables de entorno para RustFS
+- Solución de problemas comunes
+- Scripts de backup y upload

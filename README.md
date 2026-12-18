@@ -58,16 +58,18 @@ El esquema esperado está documentado en [`docs/content-schema.md`](docs/content
 
 La aplicación crea una conexión por petición, la cierra al terminar y fuerza transacciones de solo lectura. Además, el usuario PostgreSQL configurado en `DATABASE_URL` debe tener únicamente privilegios `SELECT` sobre las tablas públicas. La carga editorial se realiza por separado con otro usuario administrador.
 
-## MinIO privado
+## RustFS (Object Storage S3-Compatible)
 
-- Flask consulta MinIO mediante Docker DNS, por ejemplo `minio:9000`.
+- Flask consulta RustFS mediante Docker DNS, por ejemplo `rustfs:9000`.
 - `GET/HEAD /media/<object_key>` valida la clave, consulta el bucket y transmite el objeto sin guardarlo en disco.
 - El bucket se fija en el servidor; el visitante no puede seleccionar otro.
 - Se admiten imágenes AVIF, GIF, JPEG, PNG y WebP, además de PDF para futuras publicaciones.
 - SVG, HTML y tipos desconocidos no se sirven.
 - Las respuestas incluyen ETag y caché para Cloudflare.
 - Las claves deben ser únicas o versionadas. Al reemplazar un archivo, se recomienda cambiar también su clave.
-- El acceso de escritura y la consola de MinIO permanecen fuera de esta aplicación.
+- El acceso de escritura y la consola de RustFS permanecen fuera de esta aplicación.
+- La consola solo se expone en localhost al activar `docker-compose.admin.yml`; el acceso desde otra PC se realiza mediante túnel SSH.
+- El seed, los manifiestos y los batches SQL se documentan en [ADMIN_RUNBOOK.md](ADMIN_RUNBOOK.md).
 
 ## Rutas editoriales preparadas
 

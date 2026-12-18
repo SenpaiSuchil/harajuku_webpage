@@ -76,49 +76,53 @@ services:
   # =====================================================================
   # RUSTFS - Object Storage S3-Compatible (reemplaza MinIO)
   # =====================================================================
+  # NOTA: RustFS ejecuta como UID 10001 - asegurar permisos en el host
+  # sudo chown -R 10001:10001 /mnt/disk-hdd/harajuku_rustfs
+
+  rustfs_perms:
+    image: alpine:3.24
+    user: root
+    network_mode: none
+    volumes:
+      - /mnt/disk-hdd/harajuku_rustfs:/data
+    command: ["sh", "-c", "chown -R 10001:10001 /data"]
+    depends_on: []
+
   rustfs:
     image: rustfs/rustfs:latest
     container_name: harajuku_rustfs
     restart: unless-stopped
 
-    # Modo S3 Gateway - compatible con MinIO SDK
-    command:
-      - "/rustfs"
-      - "serve"
-      - "s3"
-      - "--addr"
-      - ":9000"
-      - "--bucket"
-      - "${MINIO_BUCKET:-harajuku-public}"
-      - "--access-key"
-      - "${MINIO_ACCESS_KEY}"
-      - "--secret-key"
-      - "${MINIO_SECRET_KEY}"
-      - "--data"
-      - "/data"
-      - "--api"
-      - "S3V4"
-
-    ports:
-      # Sin puertos expuestos - accesible solo desde Docker network
+    # Usar variables de entorno en lugar de flags para compatibilidad
+    # RustFS tiene sintaxis diferente a MinIO
     environment:
-      MINIO_BUCKET: ${MINIO_BUCKET:-harajuku-public}
-      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
-      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
-      MINIO_REGION: us-east-1
+      RUSTFS_ADDRESS: "0.0.0.0:9000"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CONSOLE_ADDRESS: "0.0.0.0:9001"
+      RUSTFS_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${MINIO_SECRET_KEY}
+      RUSTFS_REGION: us-east-1
+      RUSTFS_VOLUMES: /data
+      RUSTFS_OBS_LOGGER_LEVEL: info
+      RUSTFS_HEALTH_ENDPOINT_ENABLE: "true"
+
     volumes:
       - type: bind
         source: /mnt/disk-hdd/harajuku_rustfs
         target: /data
         consistency: delegate
+
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:9000/minio/health/live || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
+      test: ["CMD-SHELL", "curl -fsS --connect-timeout 3 http://127.0.0.1:9000/health/ready || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
     networks:
-      - app_network
+      app_network:
+        aliases:
+          - minio  # Compatibilidad con código existente
 
 networks:
   app_network:

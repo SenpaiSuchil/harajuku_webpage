@@ -1,0 +1,39 @@
+# Override opt-in para administración local. No usar como archivo independiente.
+# Activa puertos solo en loopback y un contenedor publisher bajo demanda.
+services:
+  db:
+    ports:
+      - "${ADMIN_BIND_ADDRESS:-127.0.0.1}:${ADMIN_DB_PORT:-15432}:5432"
+
+  rustfs:
+    ports:
+      - "${ADMIN_BIND_ADDRESS:-127.0.0.1}:${ADMIN_RUSTFS_API_PORT:-9000}:9000"
+      - "${ADMIN_BIND_ADDRESS:-127.0.0.1}:${ADMIN_RUSTFS_CONSOLE_PORT:-9001}:9001"
+
+  publisher:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    profiles: ["admin-tools"]
+    working_dir: /workspace
+    environment:
+      DATABASE_ADMIN_URL: ${DATABASE_ADMIN_URL:?Define DATABASE_ADMIN_URL en .env}
+      DATABASE_MAINTENANCE_URL: ${DATABASE_MAINTENANCE_URL:-}
+      POSTGRES_READER_PASSWORD: ${POSTGRES_READER_PASSWORD:-}
+      POSTGRES_ADMIN_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:-}
+      MINIO_ENDPOINT: rustfs:9000
+      MINIO_SECURE: "false"
+      MINIO_BUCKET: ${MINIO_BUCKET:-harajuku-public}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?Define MINIO_ACCESS_KEY en .env}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?Define MINIO_SECRET_KEY en .env}
+    volumes:
+      - .:/workspace:ro
+    entrypoint: ["python", "scripts/publish.py"]
+    command: ["--help"]
+    depends_on:
+      db:
+        condition: service_healthy
+      rustfs:
+        condition: service_healthy
+    networks:
+      - app_network

@@ -1,6 +1,6 @@
 # Harajuku GDL - Guía de Producción
 
-**Bienvenido al despliegue a producción de Harajuku GDL.** Esta guía explica cómo configurar, desplegar y mantener la aplicación web en un entorno de producción con PostgreSQL y MinIO privados.
+**Bienvenido al despliegue a producción de Harajuku GDL.** Esta guía explica cómo configurar, desplegar y mantener la aplicación web en un entorno de producción con PostgreSQL y RustFS (Object Storage S3-Compatible).
 
 ---
 
@@ -9,11 +9,12 @@
 | Archivo | Propósito |
 |---------|-----------|
 | `RUNBOOK.md` | Guía completa de despliegue y operación |
-| `docker-compose.production.yml` | Configuración Docker para producción |
+| `docker-compose.yml` | Configuración Docker para producción |
 | `.env.production.example` | Variables de entorno para producción |
 | `init-db.sql` | Script de inicialización de PostgreSQL |
-| `init-minio.sh` | Script de inicialización de MinIO |
-| `changes/DOCKER-COMPOSE-CHANGES.md` | Diff de cambios necesarios |
+| `init-minio.sh` | Script de inicialización de RustFS |
+| `scripts/upload-and-register.sh` | Script para subir y registrar contenido |
+| `seed-initial-data.sql` | Datos iniciales de ejemplo |
 
 ---
 
@@ -26,21 +27,25 @@
 cp .env.production.example .env.production
 nano .env.production  # Editar con contraseñas seguras
 
-# 2. Levantar infraestructura
-docker compose up -d db minio
+# 2. Crear directorios y permisos
+sudo mkdir -p /mnt/disk-hdd/harajuku_rustfs /mnt/disk-hdd/harajuku_postgres
+sudo chown -R 10001:10001 /mnt/disk-hdd/harajuku_rustfs /mnt/disk-hdd/harajuku_postgres
 
-# 3. Verificar salud
+# 3. Levantar infraestructura
+docker compose up -d db rustfs
+
+# 4. Verificar salud
 docker compose exec db pg_isready
-docker compose exec minio mc ready this --insecure
+docker compose exec rustfs curl -fsS http://127.0.0.1:9000/health/ready
 
-# 4. Levantar la aplicación web
+# 5. Levantar la aplicación web
 docker compose up -d web
 
-# 5. Configurar Cloudflare Tunnel
+# 6. Configurar Cloudflare Tunnel
 cloudflared tunnel create harajuku-gdl
 cloudflared tunnel route dns harajuku-gdl pagina.harajuku.com.mx
 
-# 6. Verificar
+# 7. Verificar
 curl -I https://pagina.harajuku.com.mx
 ```
 
@@ -50,7 +55,7 @@ curl -I https://pagina.harajuku.com.mx
 
 ### Principios Clave
 
-1. **Red Privada:** PostgreSQL y MinIO solo accesibles desde Docker network
+1. **Red Privada:** PostgreSQL y RustFS solo accesibles desde Docker network
 2. **Sin Puertos Públicos:** Ningún servicio expuesto directamente al internet
 3. **Variables Sensibles:** `.env.production` nunca en repositorio
 4. **Credenciales Fuerte:** Mínimo 20 caracteres para todas las contraseñas
@@ -62,7 +67,7 @@ curl -I https://pagina.harajuku.com.mx
 |----------|-------------|---------|
 | `POSTGRES_PASSWORD` | Password PostgreSQL reader | 20+ caracteres |
 | `POSTGRES_ADMIN_PASSWORD` | Password PostgreSQL admin | 20+ caracteres |
-| `MINIO_ROOT_PASSWORD` | Password root MinIO | 20+ caracteres |
+| `MINIO_ROOT_PASSWORD` | Password root RustFS | 20+ caracteres |
 | `MINIO_SECRET_KEY` | Secret key para Flask | 30+ caracteres |
 | `MINIO_ACCESS_KEY` | Access key para Flask | 20+ caracteres |
 
@@ -96,8 +101,8 @@ curl -I https://pagina.harajuku.com.mx
 │        │                        │
 │        ▼                      │
 │  ┌─────────────┐              │
-│  │  minio      │              │
-│  │  (Object    │              │
+│  │  rustfs     │              │
+│  │  (Object   │              │
 │  │   Storage)  │              │
 │  └─────────────┘              │
 └──────────────────────────────────┘
@@ -106,8 +111,9 @@ curl -I https://pagina.harajuku.com.mx
 ### Flujo de Datos
 
 1. **Contenido Editorial:** Flask lee desde PostgreSQL (solo SELECT)
-2. **Media:** Flask sirve vía `/media/<key>` usando SDK MinIO
-3. **Sin Exposición:** db y minio tienen 0 puertos públicos
+2. **Media:** Flask sirve vía `/media/<key>` usando SDK compatible S3/MinIO
+3. **Sin Exposición:** db y rustfs tienen 0 puertos públicos
+4. **Consola RustFS:** Disponible en puerto 9001 (solo localhost)
 
 ---
 
@@ -131,10 +137,10 @@ CONTENT_SOURCE=database
 DATABASE_URL=postgresql://harajuku_reader:password@db:5432/harajuku
 ```
 
-#### MinIO
+#### RustFS/MinIO
 
 ```bash
-MINIO_ENDPOINT=minio:9000
+MINIO_ENDPOINT=rustfs:9000
 MINIO_SECURE=false
 MINIO_BUCKET=harajuku-public
 MINIO_ACCESS_KEY=...
@@ -154,7 +160,7 @@ docker compose ps
 # Logs en tiempo real
 docker compose logs -f web
 docker compose logs -f db
-docker compose logs -f minio
+docker compose logs -f rustfs
 
 # Uso de recursos
 docker stats
@@ -162,13 +168,13 @@ docker system df
 
 # Health check
 docker compose exec db pg_isready
-docker compose exec minio mc ready this --insecure
+docker compose exec rustfs curl -fsS http://127.0.0.1:9000/health/ready
 ```
 
 ### Métricas a Monitorear
 
 - **CPU/Memoria:** web (Flask + Gunicorn)
-- **Disco:** uso de volúmenes db_data, minio_data
+- **Disco:** uso de volúmenes db_data, rustfs_data
 - **Conexiones:** PostgreSQL active connections
 - **Latency:** tiempo de respuesta de media
 
@@ -186,14 +192,17 @@ docker compose exec db pg_dump -U harajuku_reader harajuku > backup.sql
 0 2 * * * docker compose exec db pg_dump -U harajuku_reader harajuku > /backups/db_$(date +\%F).sql
 ```
 
-### MinIO
+### RustFS
 
 ```bash
+# Usar script
+./scripts/backup-rustfs.sh
+
 # Manual
-docker compose exec minio mc mirror local/harajuku-public /backups/minio
+docker compose exec rustfs mc mirror local/harajuku-public /backups/rustfs_$(date +\%F)
 
 # Automático (cron)
-30 2 * * * docker compose exec minio mc mirror local/harajuku-public /backups/minio_$(date +\%F)
+30 2 * * * /var/www/harajuku_webpage/scripts/backup-rustfs.sh >> /var/log/backup-rustfs.log 2>&1
 ```
 
 ---
@@ -211,7 +220,7 @@ docker compose exec web python -c "
 import psycopg2
 from minio import Minio
 print('DB:', psycopg2.connect('${DATABASE_URL}') is not None)
-print('MinIO:', Minio('${MINIO_ENDPOINT}', '${MINIO_ACCESS_KEY}', '${MINIO_SECRET_KEY}', secure=False).bucket_exists('${MINIO_BUCKET}'))
+print('RustFS:', Minio('${MINIO_ENDPOINT}', '${MINIO_ACCESS_KEY}', '${MINIO_SECRET_KEY}', secure=False).bucket_exists('${MINIO_BUCKET}'))
 "
 ```
 
@@ -225,14 +234,17 @@ docker compose exec web env | grep DATABASE_URL
 docker compose restart db
 ```
 
-### MinIO acceso denegado
+### RustFS acceso denegado
 
 ```bash
 # Verificar bucket
-docker compose exec minio mc bucket ls local/
+docker compose exec rustfs mc bucket ls local/
 
 # Verificar política
-docker compose exec minio mc policy get local/harajuku-public
+docker compose exec rustfs mc policy get local/harajuku-public
+
+# Verificar health
+docker compose exec rustfs curl http://127.0.0.1:9000/health/ready
 ```
 
 ### Cloudflare Tunnel caído

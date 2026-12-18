@@ -12,7 +12,7 @@ services:
       CONTENT_PER_PAGE: ${CONTENT_PER_PAGE:-6}
       DATABASE_URL: ${DATABASE_URL:-}
       DATABASE_CONNECT_TIMEOUT: ${DATABASE_CONNECT_TIMEOUT:-5}
-      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-minio:9000}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-rustfs:9000}
       MINIO_SECURE: ${MINIO_SECURE:-false}
       MINIO_BUCKET: ${MINIO_BUCKET:-harajuku-public}
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-}
@@ -24,5 +24,9 @@ services:
       GUNICORN_THREADS: ${GUNICORN_THREADS:-4}
     restart: unless-stopped
 
-  # PostgreSQL y MinIO se definen en la infraestructura local, sin puertos
-  # públicos. web debe compartir su red privada de datos para usar db/minio.
+  # PostgreSQL y RustFS se definen en docker-compose.production.yml o
+  # docker-compose.rustfs.yml. web debe compartir su red privada de datos
+  # para usar db y rustfs.
+  #
+  # RustFS ejecuta como UID 10001 - asegurar permisos:
+  # sudo chown -R 10001:10001 /mnt/disk-hdd/harajuku_rustfs

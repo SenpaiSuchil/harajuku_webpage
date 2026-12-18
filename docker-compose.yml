@@ -85,19 +85,23 @@ services:
     # Sin puertos expuestos - accesible solo desde Docker network
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-harajuku}
-      POSTGRES_USER: ${POSTGRES_USER:-harajuku_reader}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      # Configuración de seguridad
-      POSTGRES_INITDB_ARGS: "--auth-host=trust --auth-local=trust"
+      # Usuario bootstrap de la imagen; no lo usa Flask para consultar contenido.
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+      POSTGRES_READER_PASSWORD: ${POSTGRES_READER_PASSWORD:?Define POSTGRES_READER_PASSWORD en .env}
+      POSTGRES_ADMIN_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Define POSTGRES_ADMIN_PASSWORD en .env}
+      # Estos argumentos solo se aplican al inicializar un PGDATA nuevo.
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
     volumes:
       # Usar disco externo si está disponible, fallback a Docker volume
       - type: bind
         source: /mnt/disk-hdd/harajuku_postgres
         target: /var/lib/postgresql/data
         consistency: delegate
-      - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+      - ./init-db.sh:/docker-entrypoint-initdb.d/00-roles.sh:ro
+      - ./init-db.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-harajuku}"]
       interval: 10s
       timeout: 5s
       retries: 5

@@ -80,7 +80,10 @@ MINIO_SECRET_KEY=nuevas_credenciales_rustfs_largo
 ```bash
 # Crear directorio en disco HDD
 sudo mkdir -p /mnt/disk-hdd/harajuku_rustfs
-sudo chown -R 1000:1000 /mnt/disk-hdd/harajuku_rustfs
+sudo chown -R 10001:10001 /mnt/disk-hdd/harajuku_rustfs
+
+# Verificar que el directorio existe
+ls -la /mnt/disk-hdd/harajuku_rustfs
 
 # Detener MinIO
 docker compose stop minio
@@ -264,6 +267,21 @@ docker compose up -d minio
 
 # 4. Verificar
 docker compose logs minio --tail=20
+```
+
+---
+
+## 📤 Subir contenido como administrador
+
+El flujo vigente utiliza `scripts/publish.py`, manifiestos JSON y SQL parametrizado. El acceso a la consola y a PostgreSQL se habilita únicamente en localhost mediante `docker-compose.admin.yml`.
+
+Consulta [ADMIN_RUNBOOK.md](ADMIN_RUNBOOK.md) para el seed, las cargas reales y los batches SQL. El bucket permanece privado; no uses `mc policy set download` ni rutas del host dentro del contenedor RustFS.
+
+Validación del seed sin conectarse a servicios:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.admin.yml \
+  run --rm --no-deps publisher admin/seeds/demo.json --dry-run
 ```
 
 ---

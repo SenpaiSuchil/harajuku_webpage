@@ -26,3 +26,7 @@ venv/
 .coverage
 htmlcov/
 .DS_Store
+
+# Copias de seguridad y contenido editorial local
+/backups/
+/admin/incoming/

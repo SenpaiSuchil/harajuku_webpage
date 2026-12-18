@@ -35,19 +35,15 @@ minio:
 rustfs:
   image: rustfs/rustfs:latest
   command:
-    - "/rustfs"
-    - "serve"
     - "s3"
-    - "--addr"
+    - "--address"
     - ":9000"
-    - "--bucket"
-    - "${MINIO_BUCKET:-harajuku-public}"
-    - "--access-key"
-    - "${MINIO_ACCESS_KEY}"
-    - "--secret-key"
-    - "${MINIO_SECRET_KEY}"
-    - "--data"
     - "/data"
+  environment:
+    ACCESS_KEY_ID: ${MINIO_ACCESS_KEY}
+    SECRET_ACCESS_KEY: ${MINIO_SECRET_KEY}
+    BUCKET: ${MINIO_BUCKET:-harajuku-public}
+```
     - "--api"
     - "S3V4"
   environment:
@@ -195,20 +191,51 @@ command:
 
 ## 🆘 Solución de Problemas
 
+### Error: "unexpected argument '--bucket' found"
+
+Este es el error más común. RustFS tiene una sintaxis diferente a MinIO.
+
+**Solución:**
+```bash
+# Verifica los logs
+docker compose logs rustfs --tail=20
+
+# Si ves un error de parsing, actualiza docker-compose.yml:
+# - Cambia el comando a usar variables de entorno en lugar de flags
+```
+
+### Error: RustFS se reinicia constantemente
+
+```bash
+# 1. Ver logs completos
+docker compose logs rustfs --tail=50
+
+# 2. Verificar variables de entorno
+docker compose exec rustfs env | grep -E "ACCESS|SECRET|BUCKET"
+
+# 3. Verificar que el directorio de datos existe
+docker compose exec rustfs ls -la /data
+
+# 4. Probar el comando manualmente deteniendo el contenedor
+docker compose stop rustfs
+docker compose rm rustfs
+```
+
 ### Error: "bucket not found"
 
 ```bash
 # RustFS crea el bucket automáticamente al primer request
-# Si no existe, crea manualmente:
-echo '{"bucket":"harajuku-public"}' | curl -X PUT localhost:9000/bucket -d @-
+# Si no existe, verifica los logs
+docker compose logs rustfs
 ```
 
 ### Error: "access denied"
 
 ```bash
 # Verificar credenciales en .env
-cat .env | grep MINIO_
+cat .env | grep -E "MINIO_ACCESS_KEY|MINIO_SECRET_KEY"
 
+# Asegúrate de que ambas variables están definidas
 # Reiniciar contenedor
 docker compose restart rustfs
 ```
@@ -220,6 +247,23 @@ docker compose restart rustfs
 netstat -tlnp | grep :9000
 
 # Si otro proceso ocupa, cambia puerto en docker-compose
+```
+
+### ❌ Rollback a MinIO (si RustFS falla)
+
+```bash
+# 1. Detener rustfs
+docker compose stop rustfs
+docker compose rm rustfs
+
+# 2. Usar la configuración anterior de MinIO
+# (Restaurar el archivo docker-compose.yml anterior o usar el backup)
+
+# 3. Levantar MinIO
+docker compose up -d minio
+
+# 4. Verificar
+docker compose logs minio --tail=20
 ```
 
 ---
@@ -239,3 +283,19 @@ netstat -tlnp | grep :9000
 3. [ ] Copiar contenido desde el bucket anterior (si es necesario)
 4. [ ] Actualizar documentación
 5. [ ] Planificar rollback si algo falla
+
+---
+
+## ⚠️ NOTA: RustFS Sintaxis Actualizada
+
+Si ves el error:
+```
+[FATAL] Command parse failed: error: unexpected argument '-- --bucket' found
+```
+
+**Actualización reciente del docker-compose.production.yml:**
+- Se cambió de flags a variables de entorno
+- Command simplificado a: `["s3", "--address", ":9000", "/data"]`
+- Variables de entorno: `ACCESS_KEY_ID`, `SECRET_ACCESS_KEY`, `BUCKET`
+
+**Verifica que tienes la última versión de docker-compose.production.yml.**

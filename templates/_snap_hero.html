@@ -1,14 +1,16 @@
-{# templates/_snap_hero.html #}
-{# Espera: session (dict) #}
 <article class="snap-hero">
-    <a href="#" class="snap-hero__link">
+    <div class="snap-hero__link">
         <div class="snap-hero__image">
-            <img src="{{ url_for('static', filename=session.cover) }}" alt="{{ session.title }}">
+            {% if session.image %}
+            <img src="{{ session.image }}" alt="{{ session.image_alt }}" decoding="async">
+            {% else %}
+            <div class="media-fallback" aria-hidden="true">HPGDL</div>
+            {% endif %}
         </div>
         <div class="snap-hero__overlay">
-            <span class="badge badge--dark">DESTACADA</span>
+            <span class="badge badge--dark">Destacada</span>
             <h2>{{ session.title }}</h2>
-            <p>{{ session.date }} · {{ session.location }} · {{ session.photo_count }} fotos</p>
+            <p>{{ session.date }}{% if session.location %} · {{ session.location }}{% endif %}{% if session.photo_count is not none %} · {{ session.photo_count }} fotos{% endif %}</p>
         </div>
-    </a>
+    </div>
 </article>

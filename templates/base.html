@@ -3,49 +3,58 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    
-    <!-- Título dinámico: cada página puede sobrescribirlo -->
+    <meta name="description" content="Archivo editorial de Harajuku Pals Guadalajara: moda, belleza y fotografías de la comunidad.">
     <title>{% block title %}Harajuku Pals GDL{% endblock %}</title>
-    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
-    
-    <!-- Bloque para CSS extra que solo necesite alguna página específica -->
     {% block extra_css %}{% endblock %}
 </head>
 <body>
-
-    <!-- HEADER (se repite en todas las páginas) -->
+    <a class="skip-link" href="#main-content">Saltar al contenido</a>
     <header class="header">
-        <div class="logo">
-            <a href="{{ url_for('home') }}">
-                <img src="{{ url_for('static', filename='mock/logo.png') }}" alt="Harajuku Pals GDL" style="height: 50px;">
-            </a>
+        <div class="header__inner">
+            <div class="logo">
+                <a href="{{ url_for('home') }}" aria-label="Harajuku Pals GDL, inicio">
+                    HARAJUKU <span>PALS GDL</span>
+                </a>
+            </div>
+            <nav class="nav" aria-label="Navegación principal">
+                <a href="{{ url_for('fashion') }}">Moda</a>
+                <a href="{{ url_for('beauty') }}">Belleza</a>
+                <a href="{{ url_for('vlog') }}">Vlog</a>
+                <a href="{{ url_for('snap') }}">Snap</a>
+                <a href="{{ url_for('resources') }}">Recursos</a>
+                <a href="{{ url_for('magazine') }}">Revista</a>
+                <a href="{{ url_for('models') }}">Modelos</a>
+                <a href="{{ url_for('contact') }}">Contacto</a>
+                <a href="{{ url_for('shoplist') }}">Shoplist</a>
+            </nav>
+            <details class="mobile-nav">
+                <summary>Menú</summary>
+                <nav class="mobile-nav__links" aria-label="Navegación móvil">
+                    <a href="{{ url_for('fashion') }}">Moda</a>
+                    <a href="{{ url_for('beauty') }}">Belleza</a>
+                    <a href="{{ url_for('vlog') }}">Vlog</a>
+                    <a href="{{ url_for('snap') }}">Snap</a>
+                    <a href="{{ url_for('resources') }}">Recursos</a>
+                    <a href="{{ url_for('magazine') }}">Revista</a>
+                    <a href="{{ url_for('models') }}">Modelos</a>
+                    <a href="{{ url_for('contact') }}">Contacto</a>
+                    <a href="{{ url_for('shoplist') }}">Shoplist</a>
+                </nav>
+            </details>
         </div>
-        <nav class="nav">
-            <a href="{{ url_for('fashion') }}">MODA</a>
-            <a href="{{ url_for('beauty') }}">BELLEZA</a>
-            <a href="{{ url_for('vlog') }}">VLOG</a>
-            <a href="{{ url_for('snap') }}">SNAP</a>
-            <a href="{{ url_for('resources') }}">RECURSOS</a>
-            <a href="{{ url_for('magazine') }}">REVISTA</a>
-            <a href="{{ url_for('models') }}">MODELOS</a>
-            <a href="{{ url_for('contact') }}">CONTACTO</a>
-            <a href="{{ url_for('shoplist') }}">SHOPLIST</a>
-        </nav>
     </header>
 
-    <!-- CONTENIDO ÚNICO DE CADA PÁGINA -->
-    <main>
+    <main id="main-content">
         {% block content %}{% endblock %}
     </main>
 
-    <!-- FOOTER (se repite en todas las páginas) -->
     <footer class="footer">
         <p>&copy; 2026 Harajuku Pals GDL. Todos los derechos reservados.</p>
     </footer>
-
-    <!-- Bloque para JS extra que solo necesite alguna página específica -->
     {% block extra_js %}{% endblock %}
 </body>
 </html>

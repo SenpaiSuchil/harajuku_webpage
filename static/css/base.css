@@ -1,7 +1,4 @@
-/* ============================================================
-   BASE — Reset, variables globales, tipografía
-   ============================================================ */
-
+/* Base, tokens and accessible browser defaults. */
 * {
     margin: 0;
     padding: 0;
@@ -12,8 +9,14 @@
     --bg-color: #ffffff;
     --text-color: #1a1a1a;
     --accent-color: #e63946;
+    --muted-color: #666666;
+    --line-color: #dddddd;
     --font-titles: 'Bebas Neue', sans-serif;
     --font-body: 'Inter', sans-serif;
+}
+
+html {
+    scroll-behavior: smooth;
 }
 
 body {
@@ -21,4 +24,51 @@ body {
     color: var(--text-color);
     font-family: var(--font-body);
     line-height: 1.6;
+}
+
+img {
+    display: block;
+    max-width: 100%;
+}
+
+button,
+input,
+textarea,
+select {
+    font: inherit;
+}
+
+a,
+summary,
+button {
+    -webkit-tap-highlight-color: transparent;
+}
+
+a:focus-visible,
+summary:focus-visible,
+button:focus-visible {
+    outline: 3px solid var(--accent-color);
+    outline-offset: 4px;
+}
+
+h1,
+h2,
+h3,
+p {
+    overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+    }
 }

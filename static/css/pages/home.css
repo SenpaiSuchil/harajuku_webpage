@@ -1,18 +1,17 @@
-/* ============================================================
-   HOME — Estilos exclusivos de la página de inicio
-   ============================================================ */
-
-/* HERO GRID (3 fotos) */
+/* Home: an image-led editorial cover that adapts to its content count. */
 .hero-grid {
+    position: relative;
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    height: 60vh;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    height: clamp(360px, 60vh, 780px);
     gap: 2px;
+    overflow: hidden;
     background: #000;
 }
 
 .hero-item {
     position: relative;
+    min-width: 0;
     overflow: hidden;
 }
 
@@ -29,38 +28,51 @@
 
 .hero-overlay-text {
     position: absolute;
-    top: 40%;
+    top: 50%;
     left: 50%;
-    transform: translate(-50%, -50%);
-    font-family: var(--font-titles);
-    font-size: 7rem;
+    z-index: 2;
+    width: 100%;
+    padding: 0 16px;
     color: var(--accent-color);
+    font-family: var(--font-titles);
+    font-size: clamp(3rem, 9vw, 7rem);
+    line-height: 0.9;
+    text-align: center;
     text-shadow: 2px 2px 0 #000;
     pointer-events: none;
-    z-index: 99;
+    transform: translate(-50%, -50%);
 }
 
-/* MAIN CONTENT DE LA HOME */
 .main-content {
     display: grid;
-    grid-template-columns: 2fr 1fr;
+    grid-template-columns: minmax(0, 2fr) minmax(250px, 1fr);
     gap: 40px;
-    padding: 60px 40px;
     max-width: 1400px;
     margin: 0 auto;
+    padding: 60px 40px;
 }
 
-/* Artículo destacado de la home (DIFERENTE al de Fashion) */
+.main-content .instagram-section {
+    padding: 0;
+}
+
 .featured-article {
     display: flex;
-    gap: 30px;
     align-items: flex-start;
+    gap: 30px;
+}
+
+.article-image {
+    flex: 0 1 320px;
+    min-width: 0;
 }
 
 .article-image img {
-    width: 250px;
-    height: 350px;
-    border: 1px solid #ddd;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 5 / 7;
+    border: 1px solid var(--line-color);
+    object-fit: cover;
     transition: transform 0.2s ease;
 }
 
@@ -70,23 +82,24 @@
 
 .article-info {
     display: flex;
+    flex: 1;
     flex-direction: column;
+    align-items: flex-start;
     gap: 15px;
+    min-width: 0;
 }
 
 .tag-new {
+    padding: 5px 8px;
     background: #000;
     color: #fff;
-    padding: 5px 10px;
     font-size: 0.7rem;
     font-weight: bold;
-    align-self: flex-start;
-    letter-spacing: 1px;
 }
 
 .article-info h2 {
     font-family: var(--font-titles);
-    font-size: 2.5rem;
+    font-size: clamp(2rem, 4vw, 3rem);
     line-height: 1;
 }
 
@@ -95,58 +108,86 @@
     font-size: 0.95rem;
 }
 
-/* TAGS SECTION DE LA HOME */
 .tags-section {
-    padding: 40px;
-    border-top: 1px solid #ddd;
+    padding: 40px 20px;
+    border-top: 1px solid var(--line-color);
     text-align: center;
 }
 
 .tags-section h3 {
+    margin-bottom: 15px;
     font-family: var(--font-titles);
     font-size: 2rem;
-    margin-bottom: 20px;
 }
 
 .tags-container {
     display: flex;
-    justify-content: center;
     flex-wrap: wrap;
-    gap: 15px;
+    justify-content: center;
+    gap: 12px;
 }
 
 .tags-container span {
-    background: #f0f0f0;
     padding: 8px 16px;
+    border-radius: 20px;
+    background: #f0f0f0;
     font-size: 0.85rem;
     font-weight: bold;
-    border-radius: 20px;
-    cursor: pointer;
-    transition: background 0.3s;
 }
 
-.tags-container span:hover {
-    background: var(--accent-color);
-    color: #fff;
-}
-
-/* RESPONSIVE DE LA HOME */
 @media (max-width: 900px) {
     .hero-grid {
         grid-template-columns: 1fr;
         height: auto;
     }
+
     .hero-item {
-        height: 40vh;
+        aspect-ratio: 4 / 3;
+        max-height: 70vh;
     }
+
+    .hero-overlay-text {
+        top: min(37.5vw, 35vh);
+    }
+
     .main-content {
         grid-template-columns: 1fr;
+        padding: 40px 20px;
     }
+
+    .featured-article {
+        gap: 24px;
+    }
+}
+
+@media (max-width: 600px) {
+    .hero-item {
+        aspect-ratio: 4 / 5;
+    }
+
+    .hero-overlay-text {
+        top: min(62.5vw, 35vh);
+    }
+
+    .main-content {
+        gap: 24px;
+        padding: 32px 16px;
+    }
+
     .featured-article {
         flex-direction: column;
     }
-    .article-image img {
+
+    .article-image {
         width: 100%;
-        height: auto;
+        flex-basis: auto;
+    }
+
+    .article-image img {
+        aspect-ratio: 4 / 3;
+    }
+
+    .tags-section {
+        padding: 32px 16px;
     }
 }

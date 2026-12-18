@@ -1,12 +1,14 @@
-{# templates/_product_card.html #}
-{# Espera: product (dict) #}
 <article class="product-card">
     <div class="product-card__thumb">
-        <img src="{{ url_for('static', filename=product.image) }}" alt="{{ product.title }}">
+        {% if product.image %}
+        <img src="{{ product.image }}" alt="{{ product.image_alt }}" loading="lazy" decoding="async">
+        {% else %}
+        <div class="media-fallback" aria-hidden="true">HPGDL</div>
+        {% endif %}
     </div>
     <div class="product-card__body">
         <span class="badge badge--tag">{{ product.category }}</span>
-        <h3><a href="#">{{ product.title }}</a></h3>
+        <h3>{{ product.title }}</h3>
         <p>{{ product.excerpt }}</p>
         <p class="meta">
             Por: <strong>{{ product.author }}</strong>

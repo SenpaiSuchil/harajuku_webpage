@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}Contenido no encontrado — Harajuku Pals GDL{% endblock %}
+{% block content %}
+<section class="status-page">
+    <p class="status-page__code">404</p>
+    <h1>No encontramos este contenido</h1>
+    <p>Es posible que el enlace haya cambiado o que la publicación ya no esté disponible.</p>
+    <a class="btn-read" href="{{ url_for('home') }}">Volver al inicio →</a>
+</section>
+{% endblock %}

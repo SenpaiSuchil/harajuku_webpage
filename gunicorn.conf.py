@@ -1,14 +1,13 @@
 # gunicorn.conf.py
 import multiprocessing
+import os
 
 # Dirección donde escucha Gunicorn (dentro del contenedor)
 bind = "0.0.0.0:8000"
 
-# Número de workers. La fórmula clásica es (2 * CPUs) + 1
-workers = (multiprocessing.cpu_count() * 2) + 1
-
-# Threads por worker (útil si tu app es I/O intensiva)
-threads = workers
+# Valores moderados para un servidor local; ambos se pueden ajustar por entorno.
+workers = int(os.environ.get("GUNICORN_WORKERS", min(4, multiprocessing.cpu_count() + 1)))
+threads = int(os.environ.get("GUNICORN_THREADS", 4))
 
 # Reinicia workers cada N requests para evitar fugas de memoria
 max_requests = 1000

@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}Contenido no disponible — Harajuku Pals GDL{% endblock %}
+{% block content %}
+<section class="status-page">
+    <p class="status-page__code">503</p>
+    <h1>El archivo no está disponible</h1>
+    <p>No pudimos cargar el contenido. Inténtalo de nuevo en unos minutos.</p>
+    <a class="btn-read" href="{{ request.path }}">Reintentar →</a>
+</section>
+{% endblock %}

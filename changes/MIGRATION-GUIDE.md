@@ -4,12 +4,15 @@
 
 | Archivo | Propósito |
 |---------|-----------|
-| `docker-compose.production.yml` | Configuración completa con PostgreSQL y MinIO |
+| `docker-compose.production.yml` | Configuración completa con PostgreSQL y RustFS (S3-compatible) |
 | `.env.production.example` | Variables de entorno para producción |
+| `.env.local.example` | Variables de entorno para servidor local con HDD |
 | `init-db.sql` | Script SQL para inicializar PostgreSQL |
-| `init-minio.sh` | Script para inicializar MinIO bucket |
+| `init-minio.sh` | Script para inicializar MinIO bucket (usado si no usas init) |
 | `RUNBOOK.md` | Guía completa de despliegue y operación |
 | `README_PRODUCTION.md` | Documentación resumida |
+| `README_LOCAL.md` | Guía específica para servidor local con HDD |
+| `README_RUSTFS.md` | Guía detallada de migración a RustFS |
 | `scripts/verify-production.sh` | Script de verificación de seguridad |
 | `changes/DOCKER-COMPOSE-CHANGES.md` | Diff de cambios en docker-compose |
 
@@ -83,16 +86,25 @@ services:
     networks:
       - app_network
 
-  minio:                 # NUEVO
-    image: minio/minio:latest
-    container_name: harajuku_minio
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
-    volumes:
-      - minio_data:/data
-      - ./init-minio.sh:/init-minio.sh:ro
+  minio: (o rustfs - CAMBIO A)
+    image: rustfs/rustfs:latest
+    container_name: harajuku_rustfs
+    command:
+      - "/rustfs"
+      - "serve"
+      - "s3"
+      - "--addr"
+      - ":9000"
+      - "--bucket"
+      - "${MINIO_BUCKET:-harajuku-public}"
+      - "--access-key"
+      - "${MINIO_ACCESS_KEY}"
+      - "--secret-key"
+      - "${MINIO_SECRET_KEY}"
+      - "--data"
+      - "/data"
+      - "--api"
+      - "S3V4"
     healthcheck: {...}
     networks:
       - app_network
@@ -107,8 +119,8 @@ volumes:
   db_data:
     name: harajuku_db_data
     driver: local
-  minio_data:
-    name: harajuku_minio_data
+  rustfs_data:
+    name: harajuku_rustfs_data
     driver: local
 ```
 
@@ -193,8 +205,8 @@ volumes:
   db_data:
     name: harajuku_db_data
     driver: local
-  minio_data:
-    name: harajuku_minio_data
+  rustfs_data:
+    name: harajuku_rustfs_data
     driver: local
 ```
 
@@ -245,11 +257,17 @@ Ejecutar el script de verificación:
 
 ## 🆘 Solución de Problemas Comunes
 
-### Error: `minio: command not found` en init-minio.sh
+### Error: RustFS no inicia
 
 ```bash
-# Verificar que mc está instalado en la imagen minio
-# Usar imagen official sin custom entrypoint o instalar mc en init
+# Verificar los logs
+docker compose logs rustfs
+
+# Verificar que las credenciales están definidas en .env
+grep -E "MINIO_ACCESS_KEY|MINIO_SECRET_KEY" .env
+
+# Verificar que el directorio de datos existe
+ls -la /mnt/disk-hdd/harajuku_rustfs/
 ```
 
 ### Error: `Database url already in use` al reiniciar

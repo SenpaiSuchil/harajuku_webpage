@@ -117,30 +117,21 @@ services:
     restart: unless-stopped
 
     # Modo S3 Gateway - compatible con MinIO SDK (S3 protocol)
-    # IMPORTANTE: RustFS crea el bucket automáticamente si no existe
+    # Usando variables de entorno de RustFS (más simple que flags)
     command:
-      - "/rustfs"
-      - "serve"
       - "s3"
-      - "--addr"
+      - "--address"
       - ":9000"
-      - "--bucket"
-      - "${MINIO_BUCKET:-harajuku-public}"
-      - "--access-key"
-      - "${MINIO_ACCESS_KEY}"
-      - "--secret-key"
-      - "${MINIO_SECRET_KEY}"
-      - "--data"
       - "/data"
-      - "--api"
-      - "S3V4"
 
-    # SIN puertos expuestos - accesible solo desde Docker network
     environment:
-      MINIO_BUCKET: ${MINIO_BUCKET:-harajuku-public}
-      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
-      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
-      MINIO_REGION: us-east-1
+      # Credenciales S3 - compatibles con MinIO SDK
+      ACCESS_KEY_ID: ${MINIO_ACCESS_KEY}
+      SECRET_ACCESS_KEY: ${MINIO_SECRET_KEY}
+      REGION: us-east-1
+      BUCKET: ${MINIO_BUCKET:-harajuku-public}
+      # RustFS flags
+      RUSTFS_LOG: info
     volumes:
       # Usar disco externo para RustFS
       - type: bind
@@ -148,7 +139,6 @@ services:
         target: /data
         consistency: delegate
     healthcheck:
-      # RustFS health endpoint
       test: ["CMD-SHELL", "curl -sf http://localhost:9000/minio/health/live || exit 1"]
       interval: 10s
       timeout: 5s

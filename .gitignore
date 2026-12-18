@@ -1,1 +1,18 @@
 ./static/mock
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Coverage and local tooling
+.coverage
+htmlcov/
+.DS_Store

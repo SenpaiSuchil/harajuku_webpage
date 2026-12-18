@@ -3,70 +3,47 @@
 {% block title %}{{ article.title }} — Harajuku Pals GDL{% endblock %}
 
 {% block content %}
-
-<!-- BREADCRUMB -->
-<nav class="breadcrumb">
-    <a href="{{ url_for('home') }}">Inicio</a>
-    <span>/</span>
-    <a href="{{ url_for('fashion') }}">Fashion</a>
-    <span>/</span>
-    <span class="breadcrumb__current">{{ article.title }}</span>
+<nav class="breadcrumb" aria-label="Migas de pan">
+    <a href="{{ url_for('home') }}">Inicio</a><span aria-hidden="true">/</span>
+    <a href="{{ url_for('fashion') }}">Fashion</a><span aria-hidden="true">/</span>
+    <span class="breadcrumb__current" aria-current="page">{{ article.title }}</span>
 </nav>
 
-
-<!-- ARTICLE HEADER -->
 <header class="article-header">
     <span class="badge badge--tag">{{ article.tag }}</span>
     <h1>{{ article.title }}</h1>
     <p class="article-header__excerpt">{{ article.excerpt }}</p>
-    <p class="article-header__meta">
-        Por: <strong>{{ article.author }}</strong> · {{ article.date }}
-    </p>
+    <p class="article-header__meta">Por: <strong>{{ article.author }}</strong>{% if article.date %} · {{ article.date }}{% endif %}</p>
 </header>
 
-
-<!-- IMAGEN PRINCIPAL -->
+{% if article.image %}
 <figure class="article-cover">
-    <img src="{{ url_for('static', filename=article.image) }}" alt="{{ article.title }}">
+    <img src="{{ article.image }}" alt="{{ article.image_alt }}" decoding="async">
 </figure>
+{% endif %}
 
+{% if article.body %}
+<article class="article-body">{{ article.body|sanitize_html }}</article>
+{% endif %}
 
-<!-- CUERPO DEL ARTÍCULO -->
-<article class="article-body">
-    {{ article.body|safe }}
-</article>
-
-
-<!-- TAGS -->
 {% if article.tags %}
-<section class="article-tags">
-    {% for tag in article.tags %}
-        <a href="#" class="tag">#{{ tag }}</a>
-    {% endfor %}
+<section class="article-tags" aria-label="Etiquetas">
+    {% for tag in article.tags %}<span class="tag">#{{ tag }}</span>{% endfor %}
 </section>
 {% endif %}
 
-
-<!-- CRÉDITOS -->
 {% include '_article_credits.html' %}
 
-
-<!-- ARTÍCULOS RELACIONADOS -->
 {% if related %}
 <section class="related-articles">
-    <h2>ARTÍCULOS RELACIONADOS</h2>
+    <h2>Artículos relacionados</h2>
     <div class="articles-grid articles-grid--related">
         {% for rel in related %}
-            {% with article=rel %}
-                {% include '_article_card.html' %}
-            {% endwith %}
+            {% with article=rel %}{% include '_article_card.html' %}{% endwith %}
         {% endfor %}
     </div>
 </section>
 {% endif %}
 
-
-<!-- INSTAGRAM -->
 {% include '_instagram_box.html' %}
-
 {% endblock %}

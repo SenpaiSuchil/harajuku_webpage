@@ -6,6 +6,11 @@ __pycache__
 venv
 env
 .venv
+.env
+.env.*
+!.env.example
+.pytest_cache
+.coverage
 README.md
 docker-compose.yml
 *.db

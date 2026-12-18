@@ -3,57 +3,47 @@
 {% block title %}Fashion — Harajuku Pals GDL{% endblock %}
 
 {% block content %}
-
-<!-- PAGE HEADER -->
 <section class="page-header">
-    <h1>FASHION</h1>
+    <h1>Fashion</h1>
     <p>Artículos, coords y guías de estilo de la escena Harajuku en Guadalajara.</p>
 </section>
 
-
-<!-- ARTÍCULO DESTACADO -->
+{% if featured %}
 <section class="featured-wrapper">
-    {% with article=featured %}
-        {% include '_article_featured.html' %}
-    {% endwith %}
+    {% with article=featured %}{% include '_article_featured.html' %}{% endwith %}
 </section>
+{% endif %}
 
-
-<!-- FILTROS -->
-<section class="filters-wrapper">
+<nav class="filters-wrapper" aria-label="Filtros de Fashion">
     <div class="filters">
-        <button class="filter is-active">Todos</button>
-        <button class="filter">Lolita</button>
-        <button class="filter">Decora</button>
-        <button class="filter">Jirai Kei</button>
-        <button class="filter">Visual Kei</button>
-        <button class="filter">Gyaru</button>
-        <button class="filter">Coords</button>
-        <button class="filter">Guías</button>
-    </div>
-</section>
-
-
-<!-- GRID DE ARTÍCULOS -->
-<section class="articles-wrapper">
-    <div class="articles-grid">
-        {% for article in articles %}
-            {% include '_article_card.html' %}
+        <a href="{{ url_for('fashion') }}" class="filter {% if not selected_category and not selected_kind %}is-active{% endif %}">Todos</a>
+        {% for category in categories %}
+        <a href="{{ url_for('fashion', category=category.slug, kind=selected_kind) }}"
+           class="filter {% if selected_category == category.slug %}is-active{% endif %}"
+           {% if selected_category == category.slug %}aria-current="true"{% endif %}>{{ category.name }}</a>
+        {% endfor %}
+        {% for kind in kinds %}
+        <a href="{{ url_for('fashion', category=selected_category, kind=kind.slug) }}"
+           class="filter {% if selected_kind == kind.slug %}is-active{% endif %}"
+           {% if selected_kind == kind.slug %}aria-current="true"{% endif %}>{{ kind.name }}</a>
         {% endfor %}
     </div>
+</nav>
 
-    <!-- PAGINACIÓN -->
-    <nav class="pagination">
-        <a href="#" class="pagination__btn pagination__btn--disabled">← Anterior</a>
-        <a href="#" class="pagination__page is-active">1</a>
-        <a href="#" class="pagination__page">2</a>
-        <a href="#" class="pagination__page">3</a>
-        <a href="#" class="pagination__btn">Siguiente →</a>
-    </nav>
+<section class="articles-wrapper" aria-label="Artículos de Fashion">
+    {% if articles %}
+    <div class="articles-grid">
+        {% for article in articles %}{% include '_article_card.html' %}{% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <h2>No hay artículos con estos filtros</h2>
+        <p>Prueba otra categoría o vuelve a ver todo el archivo.</p>
+        <a class="text-link" href="{{ url_for('fashion') }}">Ver todos los artículos</a>
+    </div>
+    {% endif %}
+    {% with endpoint='fashion' %}{% include '_pagination.html' %}{% endwith %}
 </section>
 
-
-<!-- INSTAGRAM -->
 {% include '_instagram_box.html' %}
-
 {% endblock %}

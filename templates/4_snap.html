@@ -3,32 +3,30 @@
 {% block title %}Snap — Harajuku Pals GDL{% endblock %}
 
 {% block content %}
-
-<!-- PAGE HEADER -->
 <section class="page-header">
-    <h1>SNAP</h1>
+    <h1>Snap</h1>
     <p>Sesiones de fotos de la comunidad, con créditos a fotógrafxs y models.</p>
 </section>
 
-
-<!-- SESIÓN DESTACADA -->
+{% if featured %}
 <section class="snap-hero-wrapper">
-    {% with session=featured %}
-        {% include '_snap_hero.html' %}
-    {% endwith %}
+    {% with session=featured %}{% include '_snap_hero.html' %}{% endwith %}
 </section>
+{% endif %}
 
-<!-- GRID DE SESIONES -->
-<section class="snap-wrapper">
+<section class="snap-wrapper" aria-label="Sesiones fotográficas">
+    {% if sessions %}
     <div class="snap-grid">
-        {% for session in sessions %}
-            {% include '_snap_card.html' %}
-        {% endfor %}
+        {% for session in sessions %}{% include '_snap_card.html' %}{% endfor %}
     </div>
+    {% else %}
+    <div class="empty-state">
+        <h2>Aún no hay sesiones publicadas</h2>
+        <p>Las próximas fotografías de la comunidad aparecerán aquí.</p>
+    </div>
+    {% endif %}
+    {% with endpoint='snap' %}{% include '_pagination.html' %}{% endwith %}
 </section>
 
-
-<!-- INSTAGRAM -->
 {% include '_instagram_box.html' %}
-
 {% endblock %}

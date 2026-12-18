@@ -1,13 +1,14 @@
-{# templates/_article_credits.html #}
 {% if article.credits %}
 <section class="article-credits">
-    <h3>CRÉDITOS</h3>
+    <h3>Créditos</h3>
     <ul>
-        {% for role, person in article.credits.items() %}
-            <li>
-                <span class="credits-role">{{ role|capitalize }}:</span>
-                <span class="credits-person">{{ person }}</span>
-            </li>
+        {% for credit in article.credits %}
+        <li>
+            <span class="credits-role">{{ credit.role }}:</span>
+            <span class="credits-person">
+                {% if credit.url %}<a href="{{ credit.url }}" rel="noopener noreferrer">{{ credit.person }}</a>{% else %}{{ credit.person }}{% endif %}
+            </span>
+        </li>
         {% endfor %}
     </ul>
 </section>

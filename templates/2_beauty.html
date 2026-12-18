@@ -3,39 +3,36 @@
 {% block title %}Beauty — Harajuku Pals GDL{% endblock %}
 
 {% block content %}
-
-<!-- PAGE HEADER -->
 <section class="page-header">
-    <h1>BEAUTY</h1>
+    <h1>Beauty</h1>
     <p>Reseñas, tutoriales y productos con estética japonesa, curados por la comunidad.</p>
 </section>
 
-
-<!-- FILTROS -->
-<section class="filters-wrapper">
+<nav class="filters-wrapper" aria-label="Filtros de Beauty">
     <div class="filters">
-        <button class="filter is-active">Todos</button>
-        <button class="filter">Labiales</button>
-        <button class="filter">Ojos</button>
-        <button class="filter">Piel</button>
-        <button class="filter">Uñas</button>
-        <button class="filter">Cabello</button>
-        <button class="filter">Accesorios</button>
-    </div>
-</section>
-
-
-<!-- LISTA VERTICAL DE RESEÑAS -->
-<section class="products-wrapper">
-    <div class="products-list">
-        {% for product in products %}
-            {% include '_product_card.html' %}
+        <a href="{{ url_for('beauty') }}" class="filter {% if not selected_category %}is-active{% endif %}">Todos</a>
+        {% for category in categories %}
+        <a href="{{ url_for('beauty', category=category.slug) }}"
+           class="filter {% if selected_category == category.slug %}is-active{% endif %}"
+           {% if selected_category == category.slug %}aria-current="true"{% endif %}>{{ category.name }}</a>
         {% endfor %}
     </div>
+</nav>
+
+<section class="products-wrapper" aria-label="Reseñas y guías de Beauty">
+    {% if products %}
+    <div class="products-list">
+        {% for product in products %}{% include '_product_card.html' %}{% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <h2>No hay contenido en esta categoría</h2>
+        <p>Explora otra categoría o vuelve a ver toda la selección.</p>
+        <a class="text-link" href="{{ url_for('beauty') }}">Ver todo Beauty</a>
+    </div>
+    {% endif %}
+    {% with endpoint='beauty' %}{% include '_pagination.html' %}{% endwith %}
 </section>
 
-
-<!-- INSTAGRAM -->
 {% include '_instagram_box.html' %}
-
 {% endblock %}

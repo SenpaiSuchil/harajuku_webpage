@@ -1,330 +1,247 @@
-from flask import Flask, render_template
+import os
+
+from flask import (
+    Flask,
+    Response,
+    abort,
+    current_app,
+    g,
+    render_template,
+    request,
+    stream_with_context,
+)
+from werkzeug.http import http_date
+from werkzeug.utils import secure_filename
+
+from content.db import init_app as init_db
+from content.errors import ContentError, MediaNotFound, MediaUnavailable
+from content.minio_store import get_object, stat_object
+from content.repository import repository_for_source
+from content.sanitize import sanitize_html
+
+
+def env_bool(name, default=False):
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def env_int(name, default):
+    try:
+        return int(os.environ.get(name, default))
+    except ValueError as exc:
+        raise RuntimeError(f"{name} must be an integer") from exc
+
 
 app = Flask(__name__)
-app.config['TEMPLATES_AUTO_RELOAD'] = True
-app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 0
+app.config.from_mapping(
+    TEMPLATES_AUTO_RELOAD=env_bool("FLASK_DEBUG"),
+    SEND_FILE_MAX_AGE_DEFAULT=0,
+    CONTENT_SOURCE=os.environ.get("CONTENT_SOURCE", "mock").strip().lower(),
+    CONTENT_PER_PAGE=env_int("CONTENT_PER_PAGE", 6),
+    DATABASE_URL=os.environ.get("DATABASE_URL"),
+    DATABASE_CONNECT_TIMEOUT=env_int("DATABASE_CONNECT_TIMEOUT", 5),
+    MINIO_ENDPOINT=os.environ.get("MINIO_ENDPOINT", "minio:9000"),
+    MINIO_SECURE=env_bool("MINIO_SECURE"),
+    MINIO_BUCKET=os.environ.get("MINIO_BUCKET", "harajuku-public"),
+    MINIO_ACCESS_KEY=os.environ.get("MINIO_ACCESS_KEY"),
+    MINIO_SECRET_KEY=os.environ.get("MINIO_SECRET_KEY"),
+    MINIO_CONNECT_TIMEOUT=env_int("MINIO_CONNECT_TIMEOUT", 5),
+    MEDIA_CACHE_MAX_AGE=env_int("MEDIA_CACHE_MAX_AGE", 86400),
+)
+init_db(app)
+app.add_template_filter(sanitize_html, "sanitize_html")
+
+if app.config["CONTENT_SOURCE"] not in {"mock", "database"}:
+    raise RuntimeError("CONTENT_SOURCE must be 'mock' or 'database'")
+if app.config["CONTENT_SOURCE"] == "database" and not app.config["DATABASE_URL"]:
+    raise RuntimeError("DATABASE_URL is required when CONTENT_SOURCE=database")
 
 
-# from werkzeug.middleware.proxy_fix import ProxyFix
-
-# app = Flask(__name__)
-
-# # Decirle a Flask que confíe en los headers de Cloudflare
-# # x_for=1 → confía en 1 proxy que manda X-Forwarded-For
-# # x_proto=1 → confía en 1 proxy que manda X-Forwarded-Proto
-# # x_host=1 → confía en 1 proxy que manda X-Forwarded-Host
-# # x_prefix=1 → confía en 1 proxy que manda X-Forwarded-Prefix
-# app.wsgi_app = ProxyFix(
-#     app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1
-# )
-# ============================================
-# SNAP — datos mock
-# ============================================
-SNAP_FEATURED = {
-    "title": "Snap Session #12 — Parque Agua Azul",
-    "cover": "mock/snap-featured.jpg",
-    "date": "15 oct 2026",
-    "location": "Parque Agua Azul",
-    "photo_count": 42,
-}
-
-SNAP_SESSIONS = [
-    {
-        "title": "Snap Session #11 — Centro Histórico",
-        "cover": "mock/snap-1.jpg",
-        "date": "02 oct 2026",
-        "location": "Centro GDL",
-    },
-    {
-        "title": "Snap Session #10 — Coord Meetup",
-        "cover": "mock/snap-2.jpg",
-        "date": "18 sep 2026",
-        "location": "Chapultepec",
-    },
-    {
-        "title": "Snap Session #09 — Lolita Tea Party",
-        "cover": "mock/snap-3.jpg",
-        "date": "04 sep 2026",
-        "location": "Zapopan",
-    },
-    {
-        "title": "Snap Session #08 — Jirai Kei Night",
-        "cover": "mock/snap-4.jpg",
-        "date": "22 ago 2026",
-        "location": "Andares",
-    },
-    {
-        "title": "Snap Session #07 — Visual Kei Live",
-        "cover": "mock/snap-5.jpg",
-        "date": "10 ago 2026",
-        "location": "Bar Americas",
-    },
-    {
-        "title": "Snap Session #06 — Verano Decora",
-        "cover": "mock/snap-6.jpg",
-        "date": "28 jul 2026",
-        "location": "Tlaquepaque",
-    },
-]
-
-# ============================================
-# BEAUTY — datos mock
-# ============================================
-BEAUTY_PRODUCTS = [
-    {
-        "title": "Rom&nd Juicy Lasting Tint",
-        "excerpt": "El labial coreano que se volvió viral. Textura ligera, acabado jugoso y larga duración sin sentirse pegajoso.",
-        "image": "mock/beauty-1.jpg",
-        "author": "Karin S.",
-        "category": "Labiales",
-        "brand": "Rom&nd",
-        "price": "$280 MXN",
-    },
-    {
-        "title": "Heroine Make Long & Curl Mascara",
-        "excerpt": "El rímel japonés que aguanta todo: lágrimas, sudor, conciertos. Larga las pestañas sin grumos.",
-        "image": "mock/beauty-2.jpg",
-        "author": "Yuki T.",
-        "category": "Ojos",
-        "brand": "Kiss Me",
-        "price": "$320 MXN",
-    },
-    {
-        "title": "Rutina de skincare coreano para piel mixta",
-        "excerpt": "Guía paso a paso con 5 productos accesibles para el clima de Guadalajara. Sí, incluye protector solar.",
-        "image": "mock/beauty-3.jpg",
-        "author": "Mariana R.",
-        "category": "Piel",
-        "brand": None,
-        "price": None,
-    },
-    {
-        "title": "Esmaltes holográficos para coord Jirai Kei",
-        "excerpt": "Selección de esmaltes en tonos rosa, negro y holográficos que combinan perfecto con la estética Jirai.",
-        "image": "mock/beauty-4.jpg",
-        "author": "Diego M.",
-        "category": "Uñas",
-        "brand": "Varios",
-        "price": "desde $90 MXN",
-    },
-    {
-        "title": "Cómo lograr el look Gyaru: cabello y maquillaje",
-        "excerpt": "Tutorial completo de maquillaje Gyaru: ojos grandes, rubor marcado y cabello con volumen.",
-        "image": "mock/beauty-5.jpg",
-        "author": "Sayuri H.",
-        "category": "Cabello",
-        "brand": None,
-        "price": None,
-    },
-    {
-        "title": "Accesorios de cabello estilo Lolita",
-        "excerpt": "Donde conseguir bonnets, listones y broches para completar un coord Lolita sin gastar de más.",
-        "image": "mock/beauty-6.jpg",
-        "author": "Mariana R.",
-        "category": "Accesorios",
-        "brand": "Varios",
-        "price": "desde $150 MXN",
-    },
-]
+def content_repository():
+    if "content_repository" not in g:
+        g.content_repository = repository_for_source(current_app.config["CONTENT_SOURCE"])
+    return g.content_repository
 
 
-# ============================================
-# DATOS MOCK (después vendrán de la DB)
-# ============================================
-FEATURED_ARTICLE = {
-    "slug": "el-regreso-del-gyaru-en-guadalajara",
-    "title": "El regreso del Gyaru en Guadalajara",
-    "excerpt": "Del kogal noventero al gyaru moderno: cómo una subcultura que parecía extinta está resurgiendo en la escena local con una nueva generación de entusiastas.",
-    "image": "mock/fashion-6.jpg",
-    "author": "Yuki Tanaka",
-    "date": "15 oct 2026",
-    "tag": "Gyaru",
-    "is_coord": False,
-    # Campos que solo se usan en el detalle:
-    "body": """
-        <p>Introducción larga sobre el regreso del Gyaru en Guadalajara...</p>
-        <h2>Un poco de historia</h2>
-        <p>Más texto aquí...</p>
-        <blockquote>Una cita de alguien de la escena.</blockquote>
-        <p>Y así sigue el artículo...</p>
-    """,
-    "tags": ["gyaru", "gdl", "otonio", "tendencias"],
-    "credits": {
-        "fotos": "@fotografo_gdl",
-        "modelo": "@yuki_gdl",
-        "coord": "@quien_armo_el_coord",
-    },
-}
+def requested_page():
+    return max(request.args.get("page", default=1, type=int), 1)
 
-FASHION_ARTICLES = [
-    {
-        "slug": "coord-lolita-clasico-en-el-centro",
-        "title": "Coord: Lolita clásico en el centro",
-        "excerpt": "Un coord armado con piezas de BTSSB e Innocent World, fotografiado en el centro de Guadalajara.",
-        "image": "mock/fashion-1.jpg",
-        "author": "Mariana R.",
-        "date": "12 oct 2026",
-        "tag": "Lolita",
-        "is_coord": True,
-        "body": "<p>Este coord fue armado para un meetup de la comunidad lolita en el centro...</p>",
-        "tags": ["lolita", "coord", "gdl"],
-        "credits": {
-            "fotos": "@fotografo_gdl",
-            "modelo": "@mariana_r",
-        },
-    },
-    {
-        "slug": "Como-empezar-en-Decora-sin-morir-en-el-intento",
-        "title": "Cómo empezar en Decora sin morir en el intento",
-        "excerpt": "Los básicos: colores, capas, accesorios y dónde conseguir piezas sin arruinarte.",
-        "image": "mock/fashion-2.jpg",
-        "author": "Diego M.",
-        "date": "10 oct 2026",
-        "tag": "Guías",
-        "is_coord": False,
-        "body": "<p>Este coord fue armado para un meetup de la comunidad lolita en el centro...</p>",
-        "tags": ["lolita", "coord", "gdl"],
-        "credits": {
-            "fotos": "@fotografo_gdl",
-            "modelo": "@mariana_r",
-        },
-    },
-    {
-        "slug": "Coord-Jira-Kei-para-ir-a-un-concierto",
-        "title": "Coord: Jirai Kei para ir a un concierto",
-        "excerpt": "Un coord oscuro con toques rosa, pensado para aguantar toda la noche de pie en un live.",
-        "image": "mock/fashion-3.jpg",
-        "author": "Karin S.",
-        "date": "08 oct 2026",
-        "tag": "Jirai Kei",
-        "is_coord": True,
-        "body": "<p>Este coord fue armado para un meetup de la comunidad lolita en el centro...</p>",
-        "tags": ["lolita", "coord", "gdl"],
-        "credits": {
-            "fotos": "@fotografo_gdl",
-            "modelo": "@mariana_r",
-        },
-    },
-    {
-        "slug": "Visual-Kei-la-subcultura-que-no-muere",
-        "title": "Visual Kei: la subcultura que no muere",
-        "excerpt": "De X Japan a las bandas locales: por qué el Visual Kei sigue teniendo un lugar en GDL.",
-        "image": "mock/fashion-4.jpg",
-        "author": "Andrés K.",
-        "date": "05 oct 2026",
-        "tag": "Visual Kei",
-        "is_coord": False,
-        "body": "<p>Este coord fue armado para un meetup de la comunidad lolita en el centro...</p>",
-        "tags": ["lolita", "coord", "gdl"],
-        "credits": {
-            "fotos": "@fotografo_gdl",
-            "modelo": "@mariana_r",
-        },
-    },
-    {
-        "slug": "Coverage-Meetup-de-otoño-en-Parque-Agua-Azul",
-        "title": "Coverage: Meetup de otoño en Parque Agua Azul",
-        "excerpt": "Lo que pasó, quién asistió y las mejores fotos del meetup más grande del año.",
-        "image": "mock/fashion-5.jpg",
-        "author": "Equipo HPGDL",
-        "date": "02 oct 2026",
-        "tag": "Eventos",
-        "is_coord": False,
-        "body": "<p>Este coord fue armado para un meetup de la comunidad lolita en el centro...</p>",
-        "tags": ["lolita", "coord", "gdl"],
-        "credits": {
-            "fotos": "@fotografo_gdl",
-            "modelo": "@mariana_r",
-        },
-    },
-    {
-        "slug": "Coord-Sweet-Lolita-para-cumpleaños",
-        "title": "Coord: Sweet Lolita para cumpleaños",
-        "excerpt": "Pasteles, encaje y mucho rosa: un coord dulce para una ocasión especial.",
-        "image": "mock/fashion-6.jpg",
-        "author": "Sayuri H.",
-        "date": "30 sep 2026",
-        "tag": "Lolita",
-        "is_coord": True,
-        "body": "<p>Este coord fue armado para un meetup de la comunidad lolita en el centro...</p>",
-        "tags": ["lolita", "coord", "gdl"],
-        "credits": {
-            "fotos": "@fotografo_gdl",
-            "modelo": "@mariana_r",
-        },
-    },
-]
 
-@app.route('/')
+@app.after_request
+def security_headers(response):
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return response
+
+
+@app.route("/")
 def home():
-    return render_template('index.html')
+    content = content_repository().get_home()
+    return render_template("index.html", hero=content["hero"], featured=content["featured"])
 
-@app.route('/fashion')
+
+@app.route("/fashion")
 def fashion():
+    category = request.args.get("category") or None
+    kind = request.args.get("kind") or None
+    content = content_repository().list_fashion(
+        category=category,
+        kind=kind,
+        page=requested_page(),
+        per_page=current_app.config["CONTENT_PER_PAGE"],
+    )
     return render_template(
-        '1_fashion.html',
-        featured=FEATURED_ARTICLE,
-        articles=FASHION_ARTICLES,
+        "1_fashion.html",
+        featured=content["featured"],
+        articles=content["items"],
+        categories=content["categories"],
+        kinds=content["kinds"],
+        pagination=content["pagination"],
+        selected_category=category,
+        selected_kind=kind,
     )
 
-@app.route('/fashion/<slug>')
+
+@app.route("/fashion/<slug>")
 def fashion_detail(slug):
-    # Busca el artículo en los datos mock (después será en la DB)
-    all_articles = [FEATURED_ARTICLE] + FASHION_ARTICLES
-    article = next((a for a in all_articles if a["slug"] == slug), None)
-
-    if not article:
-        # Si no existe, 404 (por ahora podemos redirigir a la lista)
-        return "Artículo no encontrado", 404
-
-    # Artículos relacionados: mismo tag, excepto el actual, máximo 3
-    related = [a for a in FASHION_ARTICLES if a["tag"] == article["tag"] and a["slug"] != slug][:3]
-    # Si no hay suficientes del mismo tag, rellena con otros
-    if len(related) < 3:
-        extras = [a for a in FASHION_ARTICLES if a["slug"] != slug and a not in related]
-        related += extras[:3 - len(related)]
-
+    content = content_repository().get_fashion(slug)
+    if content is None:
+        abort(404)
     return render_template(
-        '1_fashion_detail.html',
-        article=article,
-        related=related,
+        "1_fashion_detail.html",
+        article=content["article"],
+        related=content["related"],
     )
 
-@app.route('/beauty')
+
+@app.route("/beauty")
 def beauty():
-    return render_template('2_beauty.html', products=BEAUTY_PRODUCTS)
-
-@app.route('/vlog')
-def vlog():
-    return render_template('3_vlog.html')
-
-@app.route('/snap')
-def snap():
+    category = request.args.get("category") or None
+    content = content_repository().list_beauty(
+        category=category,
+        page=requested_page(),
+        per_page=current_app.config["CONTENT_PER_PAGE"],
+    )
     return render_template(
-        '4_snap.html',
-        featured=SNAP_FEATURED,
-        sessions=SNAP_SESSIONS,
+        "2_beauty.html",
+        products=content["items"],
+        categories=content["categories"],
+        pagination=content["pagination"],
+        selected_category=category,
     )
 
-@app.route('/resources')
+
+@app.route("/media/<path:object_key>", methods=["GET", "HEAD"])
+def media_object(object_key):
+    metadata, content_type = stat_object(object_key)
+    etag = (metadata.etag or "").strip('"')
+    headers = {
+        "Cache-Control": f"public, max-age={current_app.config['MEDIA_CACHE_MAX_AGE']}",
+        "Accept-Ranges": "none",
+    }
+    if etag:
+        headers["ETag"] = f'"{etag}"'
+    if metadata.last_modified:
+        headers["Last-Modified"] = http_date(metadata.last_modified)
+    if content_type == "application/pdf":
+        filename = secure_filename(object_key.rsplit("/", 1)[-1]) or "document.pdf"
+        headers["Content-Disposition"] = f'inline; filename="{filename}"'
+
+    if etag and request.if_none_match.contains(etag):
+        return Response(status=304, headers=headers)
+
+    headers["Content-Length"] = str(metadata.size)
+    if request.method == "HEAD":
+        return Response(status=200, content_type=content_type, headers=headers)
+
+    stored_object = get_object(object_key)
+
+    def stream():
+        try:
+            yield from stored_object.stream(64 * 1024)
+        finally:
+            stored_object.close()
+            stored_object.release_conn()
+
+    return Response(
+        stream_with_context(stream()),
+        content_type=content_type,
+        headers=headers,
+    )
+
+
+@app.route("/vlog")
+def vlog():
+    return render_template("3_vlog.html")
+
+
+@app.route("/snap")
+def snap():
+    content = content_repository().list_snap(
+        page=requested_page(),
+        per_page=current_app.config["CONTENT_PER_PAGE"],
+    )
+    return render_template(
+        "4_snap.html",
+        featured=content["featured"],
+        sessions=content["items"],
+        pagination=content["pagination"],
+    )
+
+
+@app.route("/resources")
 def resources():
-    return render_template('5_resources.html')
+    return render_template("5_resources.html")
 
-@app.route('/magazine')
+
+@app.route("/magazine")
 def magazine():
-    return render_template('6_magazine.html')
+    return render_template("6_magazine.html")
 
-@app.route('/models')
+
+@app.route("/models")
 def models():
-    return render_template('7_models.html')
+    return render_template("7_models.html")
 
-@app.route('/contact')
+
+@app.route("/contact")
 def contact():
-    return render_template('8_contact.html')
+    return render_template("8_contact.html")
 
-@app.route('/shoplist')
+
+@app.route("/shoplist")
 def shoplist():
-    return render_template('9_shoplist.html')
+    return render_template("9_shoplist.html")
 
-if __name__ == '__main__':
-    app.run(debug=True, host='0.0.0.0', port=8000)
+
+@app.errorhandler(ContentError)
+def content_unavailable(error):
+    current_app.logger.error("Content backend unavailable: %s", error)
+    return render_template("errors/content_unavailable.html"), 503
+
+
+@app.errorhandler(MediaNotFound)
+def media_not_found(_error):
+    return render_template("errors/404.html"), 404
+
+
+@app.errorhandler(MediaUnavailable)
+def media_unavailable(error):
+    current_app.logger.error("Media backend unavailable: %s", error)
+    return render_template("errors/content_unavailable.html"), 503
+
+
+@app.errorhandler(404)
+def not_found(_error):
+    return render_template("errors/404.html"), 404
+
+
+if __name__ == "__main__":
+    app.run(
+        debug=env_bool("FLASK_DEBUG"),
+        host="0.0.0.0",
+        port=env_int("PORT", 8000),
+    )

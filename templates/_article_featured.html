@@ -1,13 +1,18 @@
-{# templates/_article_featured.html #}
 <article class="article-featured">
     <div class="article-featured__image">
-        <img src="{{ url_for('static', filename=article.image) }}" alt="{{ article.title }}">
+        {% if article.image %}
+        <a href="{{ article.url }}" tabindex="-1" aria-hidden="true">
+            <img src="{{ article.image }}" alt="" decoding="async">
+        </a>
+        {% else %}
+        <div class="media-fallback" aria-hidden="true">HPGDL</div>
+        {% endif %}
     </div>
     <div class="article-featured__info">
-        <span class="badge badge--dark">DESTACADO</span>
+        <span class="badge badge--dark">Destacado</span>
         <h2>{{ article.title }}</h2>
         <p>{{ article.excerpt }}</p>
-        <p class="meta">Por: <strong>{{ article.author }}</strong> · {{ article.date }}</p>
-        <a href="{{ url_for('fashion_detail', slug=article.slug) }}" class="btn-read">Leer artículo →</a>
+        <p class="meta">Por: <strong>{{ article.author }}</strong>{% if article.date %} · {{ article.date }}{% endif %}</p>
+        <a href="{{ article.url }}" class="btn-read">Leer artículo →</a>
     </div>
 </article>

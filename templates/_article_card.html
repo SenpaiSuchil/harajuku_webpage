@@ -1,15 +1,18 @@
-{# templates/_article_card.html #}
 <article class="article-card">
     <div class="article-card__image">
-        <img src="{{ url_for('static', filename=article.image) }}" alt="{{ article.title }}">
-        {% if article.is_coord %}
-            <span class="badge badge--coord">COORD</span>
+        {% if article.image %}
+        <a href="{{ article.url }}" tabindex="-1" aria-hidden="true">
+            <img src="{{ article.image }}" alt="" loading="lazy" decoding="async">
+        </a>
+        {% else %}
+        <div class="media-fallback" aria-hidden="true">HPGDL</div>
         {% endif %}
+        {% if article.is_coord %}<span class="badge badge--coord">Coord</span>{% endif %}
     </div>
     <div class="article-card__body">
         <span class="badge badge--tag">{{ article.tag }}</span>
-        <h3><a href="{{ url_for('fashion_detail', slug=article.slug) }}">{{ article.title }}</a></h3>
+        <h3><a href="{{ article.url }}">{{ article.title }}</a></h3>
         <p>{{ article.excerpt }}</p>
-        <p class="meta">Por: <strong>{{ article.author }}</strong> · {{ article.date }}</p>
+        <p class="meta">Por: <strong>{{ article.author }}</strong>{% if article.date %} · {{ article.date }}{% endif %}</p>
     </div>
 </article>

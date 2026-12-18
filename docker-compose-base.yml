@@ -1,0 +1,28 @@
+version: '3.8'
+
+services:
+  web:
+    build: .
+    container_name: harajuku_app
+    ports:
+      # Acceso local opcional. Cloudflare Tunnel debe usar la red Docker.
+      - "127.0.0.1:8000:8000"
+    environment:
+      CONTENT_SOURCE: ${CONTENT_SOURCE:-mock}
+      CONTENT_PER_PAGE: ${CONTENT_PER_PAGE:-6}
+      DATABASE_URL: ${DATABASE_URL:-}
+      DATABASE_CONNECT_TIMEOUT: ${DATABASE_CONNECT_TIMEOUT:-5}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-minio:9000}
+      MINIO_SECURE: ${MINIO_SECURE:-false}
+      MINIO_BUCKET: ${MINIO_BUCKET:-harajuku-public}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-}
+      MINIO_CONNECT_TIMEOUT: ${MINIO_CONNECT_TIMEOUT:-5}
+      MEDIA_CACHE_MAX_AGE: ${MEDIA_CACHE_MAX_AGE:-86400}
+      FLASK_DEBUG: "0"
+      GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
+      GUNICORN_THREADS: ${GUNICORN_THREADS:-4}
+    restart: unless-stopped
+
+  # PostgreSQL y MinIO se definen en la infraestructura local, sin puertos
+  # públicos. web debe compartir su red privada de datos para usar db/minio.

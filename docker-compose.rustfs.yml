@@ -1,0 +1,135 @@
+# Docker Compose para Harajuku GDL con RustFS (Object Storage S3-Compatible)
+# =============================================================================
+# Reemplaza el servicio minio con rustfs en docker-compose.production.yml
+# RustFS: https://github.com/rustfs/rustfs
+
+version: '3.8'
+
+services:
+  # =====================================================================
+  # SERVICIO PRINCIPAL - Expuesto públicamente vía Cloudflare Tunnel
+  # =====================================================================
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: harajuku_app
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      CONTENT_SOURCE: ${CONTENT_SOURCE:-database}
+      CONTENT_PER_PAGE: ${CONTENT_PER_PAGE:-6}
+
+      # PostgreSQL
+      DATABASE_URL: ${DATABASE_URL}
+      DATABASE_CONNECT_TIMEOUT: ${DATABASE_CONNECT_TIMEOUT:-5}
+
+      # RustFS - acceso vía Docker DNS
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-rustfs:9000}
+      MINIO_SECURE: ${MINIO_SECURE:-false}
+      MINIO_BUCKET: ${MINIO_BUCKET:-harajuku-public}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+      MINIO_CONNECT_TIMEOUT: ${MINIO_CONNECT_TIMEOUT:-5}
+
+      MEDIA_CACHE_MAX_AGE: ${MEDIA_CACHE_MAX_AGE:-86400}
+      FLASK_DEBUG: "0"
+      GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
+      GUNICORN_THREADS: ${GUNICORN_THREADS:-4}
+    volumes:
+      - ./config/cloudflared:/etc/cloudflared:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      rustfs:
+        condition: service_healthy
+    networks:
+      - app_network
+
+  # =====================================================================
+  # POSTGRESQL - Base de datos de solo lectura
+  # =====================================================================
+  db:
+    image: postgres:15-alpine
+    container_name: harajuku_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-harajuku}
+      POSTGRES_USER: ${POSTGRES_USER:-harajuku_reader}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - type: bind
+        source: /mnt/disk-hdd/harajuku_postgres
+        target: /var/lib/postgresql/data
+        consistency: delegate
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - app_network
+
+  # =====================================================================
+  # RUSTFS - Object Storage S3-Compatible (reemplaza MinIO)
+  # =====================================================================
+  rustfs:
+    image: rustfs/rustfs:latest
+    container_name: harajuku_rustfs
+    restart: unless-stopped
+
+    # Modo S3 Gateway - compatible con MinIO SDK
+    command:
+      - "/rustfs"
+      - "serve"
+      - "s3"
+      - "--addr"
+      - ":9000"
+      - "--bucket"
+      - "${MINIO_BUCKET:-harajuku-public}"
+      - "--access-key"
+      - "${MINIO_ACCESS_KEY}"
+      - "--secret-key"
+      - "${MINIO_SECRET_KEY}"
+      - "--data"
+      - "/data"
+      - "--api"
+      - "S3V4"
+
+    ports:
+      # Sin puertos expuestos - accesible solo desde Docker network
+    environment:
+      MINIO_BUCKET: ${MINIO_BUCKET:-harajuku-public}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+      MINIO_REGION: us-east-1
+    volumes:
+      - type: bind
+        source: /mnt/disk-hdd/harajuku_rustfs
+        target: /data
+        consistency: delegate
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9000/minio/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - app_network
+
+networks:
+  app_network:
+    driver: bridge
+    name: harajuku_app_network
+    internal: false
+
+volumes:
+  db_data:
+    name: harajuku_db_data
+    driver: local
+  rustfs_data:
+    name: harajuku_rustfs_data
+    driver: local

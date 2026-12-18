@@ -11,7 +11,7 @@
 | CPU | 2+ núcleos |
 | RAM | 16 GB (tienes 16 GB) |
 | SSD Principal | 240 GB (sistema operativo) |
-| HDD Externo | Para datos (PostgreSQL + MinIO) |
+| HDD Externo | Para datos (PostgreSQL + RustFS) |
 | OS | Ubuntu Server |
 
 ---
@@ -62,7 +62,7 @@ sudo mount /dev/sdb1 /mnt/disk-hdd
 
 # Crear estructura de directorios
 sudo mkdir -p /mnt/disk-hdd/harajuku_postgres
-sudo mkdir -p /mnt/disk-hdd/harajuku_minio
+sudo mkdir -p /mnt/disk-hdd/harajuku_rustfs
 ```
 
 ### 1.5 Permisos para Docker
@@ -382,7 +382,7 @@ ls -la /mnt/disk-hdd
 
 # Si no existe, crear
 sudo mkdir -p /mnt/disk-hdd/harajuku_postgres
-sudo mkdir -p /mnt/disk-hdd/harajuku_minio
+sudo mkdir -p /mnt/disk-hdd/harajuku_rustfs
 ```
 
 ---

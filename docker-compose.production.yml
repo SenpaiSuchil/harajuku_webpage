@@ -1,19 +1,23 @@
-# Docker Compose para producción con PostgreSQL y MinIO privados
-# Versión: 1.1.0 (actualizado para soporte de disco externo)
+# Docker Compose para producción con PostgreSQL y RustFS (Object Storage S3-Compatible)
+# Versión: 1.2.0 (actualizado para RustFS)
 # Fecha: 2026-12-17
 #
 # Arquitectura:
 #   Navegador → Cloudflare Tunnel → Flask/Gunicorn (web)
 #                                       ├── PostgreSQL (db, red privada)
-#                                       └── MinIO (minio, red privada)
+#                                       └── RustFS (rustfs, red privada)  <-- CAMBIO: MinIO → RustFS
 #
 # NOTA: Este archivo está optimizado para un servidor bare-metal local.
 # Para despliegue en producción, usa variables de entorno externas
 # y considera usar secrets de Docker o HashiCorp Vault.
 #
 # USO DE DISCO HDD:
-#   - MySQL y MinIO usarán /mnt/disk-hdd (ajusta en DATA_DIR)
+#   - PostgreSQL y RustFS usarán /mnt/disk-hdd (ajusta en DATA_DIR)
 #   - Asegúrate de que el disco esté montado antes de ejecutar
+#
+# RUSTFS: https://github.com/rustfs/rustfs (Apache 2.0 License)
+#   - Compatible con S3/MinIO SDK (sin cambios en el código Python)
+#   - No requiere init script (crea bucket automáticamente)
 
 version: '3.8'
 
@@ -44,8 +48,9 @@ services:
       DATABASE_URL: ${DATABASE_URL}
       DATABASE_CONNECT_TIMEOUT: ${DATABASE_CONNECT_TIMEOUT:-5}
 
-      # MinIO - acceso a través de Docker DNS
-      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-minio:9000}
+      # RustFS - acceso vía Docker DNS (compatible con MinIO SDK)
+      # Los nombres MINIO_* persisten por compatibilidad S3/MinIO SDK
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-rustfs:9000}
       MINIO_SECURE: ${MINIO_SECURE:-false}
       MINIO_BUCKET: ${MINIO_BUCKET:-harajuku-public}
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
@@ -65,7 +70,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
-      minio:
+      rustfs:
         condition: service_healthy
     networks:
       - app_network
@@ -104,28 +109,47 @@ services:
     privileged: false
 
   # =====================================================================
-  # MINIO - Object Storage privado (SIN PUERTOS PÚBLICOS)
+  # RUSTFS - Object Storage S3-Compatible (reemplaza MinIO)
   # =====================================================================
-  minio:
-    image: minio/minio:latest
-    container_name: harajuku_minio
+  rustfs:
+    image: rustfs/rustfs:latest
+    container_name: harajuku_rustfs
     restart: unless-stopped
-    command: server /data --console-address ":9001"
+
+    # Modo S3 Gateway - compatible con MinIO SDK (S3 protocol)
+    # IMPORTANTE: RustFS crea el bucket automáticamente si no existe
+    command:
+      - "/rustfs"
+      - "serve"
+      - "s3"
+      - "--addr"
+      - ":9000"
+      - "--bucket"
+      - "${MINIO_BUCKET:-harajuku-public}"
+      - "--access-key"
+      - "${MINIO_ACCESS_KEY}"
+      - "--secret-key"
+      - "${MINIO_SECRET_KEY}"
+      - "--data"
+      - "/data"
+      - "--api"
+      - "S3V4"
+
     # SIN puertos expuestos - accesible solo desde Docker network
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_BUCKET: ${MINIO_BUCKET:-harajuku-public}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+      MINIO_REGION: us-east-1
     volumes:
-      # Usar disco externo para MinIO
+      # Usar disco externo para RustFS
       - type: bind
-        source: /mnt/disk-hdd/harajuku_minio
+        source: /mnt/disk-hdd/harajuku_rustfs
         target: /data
         consistency: delegate
-      - ./init-minio.sh:/init-minio.sh:ro
-    entrypoint: ["/bin/sh", "-c"]
-    command: ["sh -c 'chmod +x /init-minio.sh && /init-minio.sh && minio server /data --console-address :9001'"]
     healthcheck:
-      test: ["CMD-SHELL", "nc -z localhost 9001 || exit 1"]
+      # RustFS health endpoint
+      test: ["CMD-SHELL", "curl -sf http://localhost:9000/minio/health/live || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -163,6 +187,6 @@ volumes:
   db_data:
     name: harajuku_db_data
     driver: local
-  minio_data:
-    name: harajuku_minio_data
+  rustfs_data:
+    name: harajuku_rustfs_data
     driver: local

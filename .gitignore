@@ -11,6 +11,16 @@ venv/
 .env
 .env.*
 !.env.example
+!.env.production.example
+!.env.local.example
+
+# Production-specific - NEVER commit actual production values
+.env.production
+.env.local
+.env.staging
+
+# Local testing - NEVER commit actual values
+.env.testing
 
 # Coverage and local tooling
 .coverage

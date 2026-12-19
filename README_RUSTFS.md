@@ -96,10 +96,8 @@ docker volume rm harajuku_minio_data 2>/dev/null || true
 ### Paso 2: Configurar docker-compose
 
 ```bash
-# Opcion A: Usar el archivo docker-compose.rustfs.yml
-docker compose -f docker-compose.yml -f docker-compose.rustfs.yml up -d
-
-# Opcion B: Editar docker-compose.yml y reemplazar el servicio minio
+# docker-compose.yml ya incluye RustFS (docker-compose.rustfs.yml se eliminó).
+docker compose up -d --build
 ```
 
 ### Paso 3: Actualizar variables de entorno

@@ -2,6 +2,45 @@
 
 Guía para desarrollo/pruebas en `dev`. No expone PostgreSQL ni RustFS a Internet y no utiliza la aplicación pública para escribir contenido.
 
+## Despliegue en el servidor (qué Compose ejecutar)
+
+Solo hay **un** Compose de producción: `docker-compose.yml` (web + PostgreSQL + RustFS). `docker-compose.admin.yml` es un override opcional que se suma con `-f` para administrar (sección 3); nunca se ejecuta solo. Los antiguos `docker-compose.rustfs.yml` y `docker-compose-base.yml` se eliminaron: compartían `/mnt/disk-hdd/...` y los mismos nombres de contenedor, y fueron la causa del error de la sección 0.
+
+Primera vez, en el servidor y desde la raíz del repo:
+
+```bash
+git pull
+sudo mkdir -p /mnt/disk-hdd/harajuku_postgres /mnt/disk-hdd/harajuku_rustfs   # disco montado antes
+cp .env.local.example .env          # y rellena los CHANGE_* (sección 1)
+docker compose config -q            # valida sintaxis y variables obligatorias
+docker compose up -d --build
+docker compose ps                   # db y rustfs deben quedar «healthy»; rustfs_perms «exited (0)»
+docker compose logs --tail=100 web
+curl -I http://192.168.0.231:8000/  # o el valor de WEB_BIND_ADDRESS
+```
+
+Si `docker compose ps` muestra contenedores creados con los Compose antiguos, recréalos (los datos están en el disco, no se borran): `docker compose up -d --build --force-recreate --remove-orphans`. **No uses `docker compose down -v`.**
+
+Actualizar tras un cambio de código:
+
+```bash
+git pull
+docker compose up -d --build web
+```
+
+Cloudflare Tunnel (`cloudflared`) corre en el host como servicio systemd y debe apuntar a `http://<WEB_BIND_ADDRESS>:8000` (ver `README_PRODUCTION.md`). Si `WEB_BIND_ADDRESS` no es una IP del servidor, `web` no arranca.
+
+## 0. Error «role "postgres" does not exist»
+
+`/mnt/disk-hdd/harajuku_postgres` se inicializó antes con el antiguo `docker-compose.rustfs.yml` (ya eliminado), cuyo superusuario por defecto era `harajuku_reader`. PostgreSQL solo crea `POSTGRES_USER` en un `PGDATA` vacío, así que `postgres` nunca existió. Repáralo sin borrar datos:
+
+```bash
+docker compose up -d db rustfs
+sh scripts/fix-postgres-role.sh --bootstrap
+```
+
+Crea `postgres` como superusuario con `POSTGRES_PASSWORD`, y `bootstrap_db.py` crea `harajuku_reader`/`harajuku_admin`, aplica el esquema y quita el superusuario a `harajuku_reader`. Para `psql` dentro del contenedor usa siempre `-U`: sin él, psql intenta el rol `root`.
+
 ## 1. Archivos y credenciales
 
 1. Copia `.env.local.example` a `.env` en el servidor.
@@ -186,6 +225,28 @@ Para actualizar, repite el mismo manifiesto. Si cambió el contenido de una imag
 
 Si subiste objetos desde la consola, usa las claves exactas mostradas por `--dry-run` y ejecuta el mismo comando con `--skip-upload`. El publicador verificará que existan antes de abrir la transacción SQL.
 
+## 5b. Carga masiva con CSV (muchas publicaciones)
+
+```text
+admin/incoming/lote-enero/
+└── images/
+    ├── fashion/   coord-lolita.jpg ...
+    ├── beauty/    romand-tint.webp ...
+    └── snap/      parque-agua-azul.jpg ...
+```
+
+```bash
+python3 scripts/make_manifest.py init  admin/incoming/lote-enero   # crea entries.csv y snaps.csv
+# edita los CSV en Excel/LibreOffice (acepta «,» o «;»)
+python3 scripts/make_manifest.py build admin/incoming/lote-enero   # genera y valida manifest.json
+sh scripts/bulk-publish.sh                                         # dry-run de todos los lotes
+sh scripts/bulk-publish.sh --apply --create-bucket                 # publica todos los lotes
+```
+
+`make_manifest.py` solo usa la librería estándar de Python. Si el servidor no tiene `python3`:
+`docker run --rm -v "$PWD":/w -w /w python:3.11-slim python scripts/make_manifest.py build admin/incoming/lote-enero`.
+Columnas útiles: `tags` separadas por `|`, `body_file` apunta a un `.html` del lote, `hero_slot` pone esa imagen en el hero, `is_published` acepta `sí/no`. Vuelve a ejecutar `build` + `--apply` para actualizar: es repetible por `section/slug`.
+
 ## 6. Batch SQL para contenido real
 
 1. Copia `admin/templates/batch.sql` a `admin/incoming/mi-batch.sql`.
@@ -208,7 +269,7 @@ docker compose exec -T db sh -lc \
   'PGPASSWORD="$POSTGRES_ADMIN_PASSWORD" psql -U harajuku_admin -d "$POSTGRES_DB" -c "SELECT section, slug, is_published, published_at FROM entries ORDER BY updated_at DESC LIMIT 10;"'
 
 docker compose logs --tail=100 web
-# El Compose actual enlaza web a esta IP; ajústala si cambiaste web.ports.
+# IP = WEB_BIND_ADDRESS de .env (por defecto 192.168.0.231).
 curl -I http://192.168.0.231:8000/
 ```
 

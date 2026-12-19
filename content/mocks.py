@@ -248,3 +248,82 @@ CONTENT_KINDS = [
     {"slug": "coord", "name": "Coords"},
     {"slug": "guide", "name": "Guías"},
 ]
+
+CONTRIBUTORS = [
+    {
+        "slug": "yuki-tanaka",
+        "name": "Yuki Tanaka",
+        "roles": ["writing", "model"],
+        "bio": "Escribe sobre gyaru y la historia de las subculturas japonesas en GDL. También modela en los meetups de la comunidad.",
+        "location": "Guadalajara",
+        "photo": "mock/fashion-6.jpg",
+        "links": [{"platform": "instagram", "url": "@yuki_gdl"}],
+    },
+    {
+        "slug": "fotografo-gdl",
+        "name": "Luis \u00b7 Fotógrafo GDL",
+        "roles": ["photography"],
+        "bio": "Fotografía de calle y sesiones Snap. Responsable de casi todas las fotos del Parque Agua Azul.",
+        "location": "Zapopan",
+        "photo": "mock/snap-1.jpg",
+        "links": [
+            {"platform": "instagram", "url": "@fotografo_gdl"},
+            {"platform": "website", "url": "fotografogdl.example.com"},
+        ],
+    },
+    {
+        "slug": "mariana-r",
+        "name": "Mariana R.",
+        "roles": ["model", "styling"],
+        "bio": "Lolita clásica desde 2018. Arma coords con marcas japonesas y piezas de diseñadoras locales.",
+        "location": "Guadalajara",
+        "photo": "mock/fashion-1.jpg",
+        "links": [{"platform": "instagram", "url": "@mariana_r"}, {"platform": "tiktok", "url": "@mariana_r"}],
+    },
+    {
+        "slug": "paola-mua",
+        "name": "Paola MUA",
+        "roles": ["makeup"],
+        "bio": "Maquillaje jirai kei, gyaru y editorial para sesiones de la comunidad.",
+        "location": "Tlaquepaque",
+        "photo": "mock/beauty-2.jpg",
+        "links": [{"platform": "instagram", "url": "@paola.mua"}],
+    },
+    {
+        "slug": "kawaii-shop-gdl",
+        "name": "Kawaii Shop GDL",
+        "roles": ["brand"],
+        "bio": "Tienda local de accesorios decora y cosmética coreana. Patrocina los meetups mensuales.",
+        "location": "Chapultepec",
+        "photo": "mock/beauty-4.jpg",
+        "links": [{"platform": "instagram", "url": "@kawaiishopgdl"}, {"platform": "facebook", "url": "kawaiishopgdl"}],
+    },
+    {
+        "slug": "diego-m",
+        "name": "Diego M.",
+        "roles": ["writing", "design"],
+        "bio": "Guías de decora para principiantes y costura de accesorios hechos a mano.",
+        "location": "Guadalajara",
+        "photo": "mock/fashion-2.jpg",
+        "links": [{"platform": "x", "url": "@diego_decora"}],
+    },
+]
+
+
+def _linked(role, slug):
+    person = next(person for person in CONTRIBUTORS if person["slug"] == slug)
+    return {"role": role, "name": person["name"], "slug": slug, "is_published": True}
+
+
+# Créditos enlazados de ejemplo: los mismos que en PostgreSQL vienen de entry_contributors/snap_contributors.
+FEATURED_ARTICLE["linked_credits"] = [_linked("writing", "yuki-tanaka"), _linked("model", "yuki-tanaka")]
+FEATURED_ARTICLE["credits"] = {"fotos": "@fotografo_gdl", "coord": "@quien_armo_el_coord"}
+FASHION_ARTICLES[0]["linked_credits"] = [_linked("photography", "fotografo-gdl"), _linked("model", "mariana-r")]
+FASHION_ARTICLES[0]["credits"] = {}
+FASHION_ARTICLES[1]["linked_credits"] = [_linked("writing", "diego-m")]
+FASHION_ARTICLES[1]["credits"] = {}
+BEAUTY_PRODUCTS[0]["linked_credits"] = [_linked("makeup", "paola-mua"), _linked("brand", "kawaii-shop-gdl")]
+SNAP_FEATURED["linked_credits"] = [
+    _linked("photography", "fotografo-gdl"), _linked("model", "mariana-r"), _linked("makeup", "paola-mua"),
+]
+SNAP_SESSIONS[0]["linked_credits"] = [_linked("photography", "fotografo-gdl"), _linked("model", "yuki-tanaka")]

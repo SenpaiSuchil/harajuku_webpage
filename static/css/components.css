@@ -112,6 +112,8 @@
 .filter {
     background: transparent;
     border: 1px solid #000;
+    color: #000;
+    text-decoration: none;
     padding: 8px 18px;
     font-family: var(--font-body);
     font-size: 0.8rem;

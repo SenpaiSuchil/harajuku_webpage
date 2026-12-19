@@ -2,8 +2,9 @@
 <nav class="pagination" aria-label="Paginación">
     {% set category = selected_category|default(none) %}
     {% set kind = selected_kind|default(none) %}
+    {% set role = selected_role|default(none) %}
     {% if pagination.has_prev %}
-    <a href="{{ url_for(endpoint, page=pagination.page - 1, category=category, kind=kind) }}" class="pagination__btn" rel="prev">← Anterior</a>
+    <a href="{{ url_for(endpoint, page=pagination.page - 1, category=category, kind=kind, role=role) }}" class="pagination__btn" rel="prev">← Anterior</a>
     {% else %}
     <span class="pagination__btn pagination__btn--disabled" aria-disabled="true">← Anterior</span>
     {% endif %}
@@ -12,12 +13,12 @@
             {% if page_number == pagination.page %}
             <span class="pagination__page is-active" aria-current="page" aria-label="Página {{ page_number }} de {{ pagination.total_pages }}">{{ page_number }}</span>
             {% else %}
-            <a href="{{ url_for(endpoint, page=page_number, category=category, kind=kind) }}" class="pagination__page" aria-label="Página {{ page_number }}">{{ page_number }}</a>
+            <a href="{{ url_for(endpoint, page=page_number, category=category, kind=kind, role=role) }}" class="pagination__page" aria-label="Página {{ page_number }}">{{ page_number }}</a>
             {% endif %}
         {% endfor %}
     </div>
     {% if pagination.has_next %}
-    <a href="{{ url_for(endpoint, page=pagination.page + 1, category=category, kind=kind) }}" class="pagination__btn" rel="next">Siguiente →</a>
+    <a href="{{ url_for(endpoint, page=pagination.page + 1, category=category, kind=kind, role=role) }}" class="pagination__btn" rel="next">Siguiente →</a>
     {% else %}
     <span class="pagination__btn pagination__btn--disabled" aria-disabled="true">Siguiente →</span>
     {% endif %}

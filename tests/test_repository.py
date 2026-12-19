@@ -116,13 +116,13 @@ class PostgresRepositoryTest(unittest.TestCase):
     @patch("content.repository.fetch_all")
     @patch("content.repository.fetch_one")
     def test_fashion_detail_excludes_unpublished_rows(self, fetch_one, fetch_all):
-        fetch_one.return_value = ARTICLE_ROW
+        fetch_one.side_effect = [dict(ARTICLE_ROW), {"ready": False}]
         fetch_all.return_value = []
 
         result = self.repository.get_fashion("coord-de-prueba")
 
         self.assertEqual(result["article"]["slug"], "coord-de-prueba")
-        query, params = fetch_one.call_args.args
+        query, params = fetch_one.call_args_list[0].args
         self.assertIn("e.is_published = TRUE", query)
         self.assertIn("e.published_at <= NOW()", query)
         self.assertEqual(params["slug"], "coord-de-prueba")

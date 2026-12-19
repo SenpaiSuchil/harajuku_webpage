@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ person.name }} — Colaboradores — Harajuku Pals GDL{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Migas de pan">
+    <a href="{{ url_for('home') }}">Inicio</a><span aria-hidden="true">/</span>
+    <a href="{{ url_for('contributors') }}">Colaboradores</a><span aria-hidden="true">/</span>
+    <span class="breadcrumb__current" aria-current="page">{{ person.name }}</span>
+</nav>
+
+<section class="contributor-profile">
+    <div class="contributor-profile__image">
+        {% if person.image %}
+        <img src="{{ person.image }}" alt="{{ person.image_alt }}" decoding="async">
+        {% else %}
+        <div class="media-fallback" aria-hidden="true">HPGDL</div>
+        {% endif %}
+    </div>
+    <div class="contributor-profile__info">
+        {% if person.roles %}
+        <ul class="contributor-card__roles" aria-label="Roles">
+            {% for role in person.roles %}<li class="badge badge--tag">{{ role }}</li>{% endfor %}
+        </ul>
+        {% endif %}
+        <h1>{{ person.name }}</h1>
+        {% if person.location %}<p class="contributor-card__location">{{ person.location }}</p>{% endif %}
+        {% if person.bio %}<p class="contributor-profile__bio">{{ person.bio }}</p>{% endif %}
+        {% if person.links %}
+        <ul class="contributor-card__links" aria-label="Redes de {{ person.name }}">
+            {% for link in person.links %}
+            <li><a href="{{ link.url }}" target="_blank" rel="noopener noreferrer">
+                <span class="contributor-card__platform">{{ link.label }}</span> {{ link.handle }}
+            </a></li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+    </div>
+</section>
+
+{% if fashion or beauty or snaps %}
+<section class="contributor-work" aria-labelledby="work-title">
+    <h2 id="work-title">Aparece en</h2>
+
+    {% if fashion %}
+    <h3>Fashion</h3>
+    <div class="articles-grid">
+        {% for article in fashion %}{% include '_article_card.html' %}{% endfor %}
+    </div>
+    {% endif %}
+
+    {% if beauty %}
+    <h3>Beauty</h3>
+    <div class="products-list">
+        {% for product in beauty %}{% include '_product_card.html' %}{% endfor %}
+    </div>
+    {% endif %}
+
+    {% if snaps %}
+    <h3>Snap</h3>
+    <div class="snap-grid">
+        {% for session in snaps %}{% include '_snap_card.html' %}{% endfor %}
+    </div>
+    {% endif %}
+</section>
+{% else %}
+<section class="contributor-work">
+    <p class="placeholder">Pronto verás aquí las publicaciones y sesiones en las que participa.</p>
+</section>
+{% endif %}
+
+<p class="contributor-back"><a class="btn-read" href="{{ url_for('contributors') }}">← Ver todos los colaboradores</a></p>
+
+{% include '_instagram_box.html' %}
+{% endblock %}

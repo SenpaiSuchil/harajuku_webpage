@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Colaboradores{% endblock %}
+{% block content %}
+<h1>Colaboradores <a class="btn" href="{{ url_for('contributor_new') }}">+ Nuevo colaborador</a></h1>
+<p class="hint">Aparecen en la página pública <code>/colaboradores</code> como tarjetas, ordenados por «Orden» y luego por nombre.</p>
+{% if contributors %}
+<table>
+  <tr><th></th><th>Nombre</th><th>Roles</th><th>Lugar</th><th>Créditos</th><th>Orden</th><th>Estado</th><th></th></tr>
+  {% for c in contributors %}
+  <tr>
+    <td>{% if c.photo_key %}<img class="thumb" src="{{ url_for('media', object_key=c.photo_key) }}" alt="" loading="lazy">{% endif %}</td>
+    <td><a href="{{ url_for('contributor_edit', contributor_id=c.id) }}">{{ c.name }}</a><div class="small">{{ c.slug }}</div></td>
+    <td>{% for role in c.roles %}<span class="pill">{{ contributor_roles[role][0] if role in contributor_roles else role }}</span> {% endfor %}</td>
+    <td>{{ c.location or '' }}</td>
+    <td>{{ c.credit_count or 0 }}</td>
+    <td>{{ c.sort_order }}</td>
+    <td><span class="pill {{ 'on' if c.is_published else 'off' }}">{{ 'Visible' if c.is_published else 'Oculto' }}</span></td>
+    <td class="actions">
+      <a class="btn secondary" href="{{ url_for('contributor_edit', contributor_id=c.id) }}">Editar</a>
+      <form method="post" action="{{ url_for('contributor_delete', contributor_id=c.id) }}"
+            data-confirm="¿Eliminar a «{{ c.name }}»? {% if c.credit_count %}Se quitará de {{ c.credit_count }} crédito(s) en entradas o sesiones (para conservarlos, mejor desmarca «Visible»). {% endif %}Esto no se puede deshacer.">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <button class="danger">Eliminar</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="hint">Aún no hay colaboradores.</p>
+{% endif %}
+{% endblock %}

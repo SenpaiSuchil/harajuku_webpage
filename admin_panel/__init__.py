@@ -14,6 +14,8 @@ from flask import (
     Flask, Response, abort, flash, redirect, render_template, request, session, url_for,
 )
 
+from content.contributors import CONTRIBUTOR_ROLES, SOCIAL_PLATFORMS
+
 from . import forms
 from .forms import FormError
 from .storage import Storage, content_key, sniff_image
@@ -52,8 +54,20 @@ def create_app(config=None, store=None, storage=None):
             "allowed_kinds": {section: sorted(kinds) for section, kinds in forms.ALLOWED_KINDS.items()},
             "credit_roles": forms.CREDIT_ROLES,
             "credit_rows": forms.CREDIT_ROWS,
+            "contributor_roles": CONTRIBUTOR_ROLES,
+            "social_platforms": SOCIAL_PLATFORMS,
+            "bio_max": forms.BIO_MAX,
             "bucket": storage.bucket,
         }
+
+    schema_state = {"ready": False}
+
+    @app.before_request
+    def ensure_schema():
+        # Crea la tabla contributors en bases existentes la primera vez que se usa el panel.
+        if not schema_state["ready"] and hasattr(store, "ensure_schema"):
+            store.ensure_schema()
+            schema_state["ready"] = True
 
     @app.before_request
     def guard():
@@ -165,7 +179,7 @@ def create_app(config=None, store=None, storage=None):
                 "author_name": "Harajuku Pals", "published_at": forms.local_input(datetime.now(forms.LOCAL_TZ)),
                 "credits": [],
             }
-            return render_template("entry_form.html", v=values, entry_id=entry_id)
+            return render_template("entry_form.html", v=values, entry_id=entry_id, directory=store.list_contributors())
 
         media = created = None
         try:
@@ -188,7 +202,7 @@ def create_app(config=None, store=None, storage=None):
             flash(f"Guardado: {data['title']}" + ("" if data["is_published"] else " (borrador, no visible)"), "ok")
             return redirect(url_for("entries", _anchor=f"entry-{saved_id}"))
         values = forms.entry_values_from_form(request.form, existing)
-        return render_template("entry_form.html", v=values, entry_id=entry_id), 422
+        return render_template("entry_form.html", v=values, entry_id=entry_id, directory=store.list_contributors()), 422
 
     app.add_url_rule("/entries/new", "entry_new", entry_form, methods=["GET", "POST"])
     app.add_url_rule("/entries/<int:entry_id>", "entry_edit", entry_form, methods=["GET", "POST"])
@@ -208,7 +222,7 @@ def create_app(config=None, store=None, storage=None):
         existing = store.get_snap(snap_id) if snap_id else None
         if request.method == "GET":
             values = forms.snap_values_from_row(existing) if existing else {}
-            return render_template("snap_form.html", v=values, snap_id=snap_id)
+            return render_template("snap_form.html", v=values, snap_id=snap_id, directory=store.list_contributors())
 
         media = created = None
         try:
@@ -229,7 +243,7 @@ def create_app(config=None, store=None, storage=None):
             flash(f"Sesión guardada: {data['title']}", "ok")
             return redirect(url_for("snaps"))
         values = forms.snap_values_from_form(request.form, existing)
-        return render_template("snap_form.html", v=values, snap_id=snap_id), 422
+        return render_template("snap_form.html", v=values, snap_id=snap_id, directory=store.list_contributors()), 422
 
     app.add_url_rule("/snaps/new", "snap_new", snap_form, methods=["GET", "POST"])
     app.add_url_rule("/snaps/<int:snap_id>", "snap_edit", snap_form, methods=["GET", "POST"])
@@ -278,6 +292,54 @@ def create_app(config=None, store=None, storage=None):
         remove_objects(store.remove_hero(media_id))
         flash("Imagen quitada del hero.", "ok")
         return redirect(url_for("hero"))
+
+    # ---------------------------------------------------------------- colaboradores
+    @app.route("/contributors")
+    def contributors():
+        return render_template("contributors.html", contributors=store.list_contributors())
+
+    def contributor_form(contributor_id=None):
+        existing = store.get_contributor(contributor_id) if contributor_id else None
+        if request.method == "GET":
+            values = forms.contributor_values_from_row(existing) if existing else {
+                "roles": [request.args["role"]] if request.args.get("role") in CONTRIBUTOR_ROLES else [],
+                "links": {}, "sort_order": 0, "is_published": True,
+            }
+            return render_template("contributor_form.html", v=values, contributor_id=contributor_id)
+
+        media = created = None
+        try:
+            data = forms.parse_contributor(request.form)
+            media = read_image(f"contributors/{data['slug']}", data["photo_alt"], field="photo")
+            created = upload(media)
+            _, orphaned = store.save_contributor(
+                data, media=media, contributor_id=contributor_id,
+                remove_photo=request.form.get("remove_photo") == "on",
+            )
+        except FormError as exc:
+            show_errors(exc.errors)
+        except DuplicateSlug:
+            discard_upload(media, created)
+            flash("Ya existe otro colaborador con ese slug; cámbialo.", "error")
+        except Exception:
+            discard_upload(media, created)
+            raise
+        else:
+            remove_objects(orphaned)
+            flash(f"Guardado: {data['name']}" + ("" if data["is_published"] else " (oculto)"), "ok")
+            return redirect(url_for("contributors"))
+        values = forms.contributor_values_from_form(request.form, existing)
+        return render_template("contributor_form.html", v=values, contributor_id=contributor_id), 422
+
+    app.add_url_rule("/contributors/new", "contributor_new", contributor_form, methods=["GET", "POST"])
+    app.add_url_rule("/contributors/<int:contributor_id>", "contributor_edit", contributor_form,
+                     methods=["GET", "POST"])
+
+    @app.post("/contributors/<int:contributor_id>/delete")
+    def contributor_delete(contributor_id):
+        remove_objects(store.delete_contributor(contributor_id))
+        flash("Colaborador eliminado.", "ok")
+        return redirect(url_for("contributors"))
 
     # ---------------------------------------------------------------- biblioteca
     @app.route("/media-library")

@@ -10,6 +10,9 @@
         <div class="snap-card__overlay">
             <h3>{{ session.title }}</h3>
             <p class="snap-card__meta">{{ session.date }}{% if session.location %} · {{ session.location }}{% endif %}</p>
+            {% if session.credits %}
+            <p class="snap-credits">{% for credit in session.credits %}<span>{{ credit.role }}: {% if credit.url %}<a href="{{ credit.url }}">{{ credit.person }}</a>{% else %}{{ credit.person }}{% endif %}</span>{% endfor %}</p>
+            {% endif %}
         </div>
     </div>
 </article>

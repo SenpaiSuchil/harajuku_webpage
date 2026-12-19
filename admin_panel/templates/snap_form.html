@@ -50,6 +50,13 @@
   </div>
 
   <div class="card">
+    <h2 style="margin-top:0">Créditos</h2>
+    {% with linked_only=true %}{% include "_credit_rows.html" %}{% endwith %}
+    <p class="hint">Personas del directorio de <a href="{{ url_for('contributors') }}">Colaboradores</a> que participaron
+      (fotografía, modelos, maquillaje…). Aparecerán en la tarjeta de la sesión y en su perfil.</p>
+  </div>
+
+  <div class="card">
     <label class="inline"><input type="checkbox" name="is_published" {{ 'checked' if v.is_published }}> Publicado</label>
     <label class="inline"><input type="checkbox" name="is_featured" {{ 'checked' if v.is_featured }}> Destacado</label>
   </div>

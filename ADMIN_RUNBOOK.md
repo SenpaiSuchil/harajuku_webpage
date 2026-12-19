@@ -127,6 +127,22 @@ sh scripts/admin-mode.sh off
 
 Nota: Snap guarda una portada y el número de fotos por sesión (el esquema actual no tiene galería).
 
+### Colaboradores (`/colaboradores`)
+
+La página pública muestra una tarjeta por persona: foto cuadrada, nombre, roles, lugar, reseña corta y redes sociales, con filtros por rol (Modelos, Fotografía, Redacción, Maquillaje, Estilismo, Diseño, Marcas). La antigua `/models` redirige a `/colaboradores?role=model`.
+
+- Se administran en la pestaña **Colaboradores** del panel. En redes basta con escribir `@usuario`; el panel arma el enlace. Solo se aceptan enlaces `http(s)`.
+- La tabla `contributors` se define en `init-db.sql` (bloque `-- BEGIN contributors`). En una base ya existente **no hace falta ejecutar nada**: el panel la crea, con permiso de lectura para el sitio, la primera vez que se abre tras `admin-mode.sh on`. Mientras no exista, la página pública se ve vacía en lugar de dar error.
+- Desmarca «Visible en el sitio» para ocultar a alguien sin borrarle; «Orden» controla quién va primero.
+- Cada persona tiene su perfil en `/colaboradores/<slug>` con la lista de entradas y sesiones Snap en las que aparece.
+
+**Créditos enlazados.** En el formulario de una entrada, cada fila de «Créditos» permite elegir a una persona del directorio (rol + persona) o escribir nombre y enlace para alguien que no está. Las sesiones Snap solo aceptan personas del directorio. Los enlaces se guardan en `entry_contributors` y `snap_contributors`:
+
+- En el artículo y en la tarjeta de Snap, el nombre enlaza al perfil. Si la persona está oculta, aparece su nombre sin enlace.
+- Eliminar una entrada o sesión borra solo sus créditos. Eliminar a una persona la quita de todos sus créditos (el panel avisa cuántos); para conservarlos, ocúltala en lugar de borrarla.
+- Los créditos escritos a mano siguen en la columna `credits` de cada entrada y no aparecen en ningún perfil.
+- Publica solo con el permiso de cada persona: nombre, foto y redes son datos personales.
+
 ### Toggle manual (lo que hace `admin-mode.sh`)
 
 El “toggle” es el archivo override; el Compose normal permanece privado.

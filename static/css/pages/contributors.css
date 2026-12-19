@@ -1,0 +1,247 @@
+/* ==========================================================
+   COLABORADORES (/colaboradores)
+   ========================================================== */
+.contributors-wrapper {
+    padding: 60px 40px;
+    max-width: 1400px;
+    margin: 0 auto;
+}
+
+.contributors-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 40px;
+}
+
+.contributor-card {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid #000;
+    background: var(--bg-color);
+    transition: box-shadow 0.2s, transform 0.2s;
+}
+
+.contributor-card:hover {
+    box-shadow: 6px 6px 0 var(--accent-color);
+    transform: translate(-3px, -3px);
+}
+
+.contributor-card__image {
+    overflow: hidden;
+    border-bottom: 1px solid #000;
+}
+
+.contributor-card__image img,
+.contributor-card__image .media-fallback {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+}
+
+.contributor-card__body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 18px 20px 22px;
+    flex: 1;
+}
+
+.contributor-card__body h2 {
+    font-family: var(--font-titles);
+    font-size: 1.9rem;
+    line-height: 1;
+    letter-spacing: 0.5px;
+}
+
+.contributor-card__roles,
+.contributor-card__links {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.contributor-card__location {
+    color: var(--muted-color);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.contributor-card__bio {
+    color: #444;
+    font-size: 0.9rem;
+    line-height: 1.5;
+}
+
+.contributor-card__links {
+    margin-top: auto;
+    padding-top: 10px;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.contributor-card__links a {
+    color: #000;
+    font-size: 0.85rem;
+    text-decoration: none;
+    word-break: break-word;
+}
+
+.contributor-card__links a:hover,
+.contributor-card__links a:focus-visible {
+    color: var(--accent-color);
+    text-decoration: underline;
+}
+
+.contributor-card__platform {
+    font-weight: 700;
+    font-size: 0.7rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--accent-color);
+    margin-right: 4px;
+}
+
+@media (max-width: 700px) {
+    .contributors-wrapper {
+        padding: 30px 20px;
+    }
+
+    .contributors-grid {
+        gap: 24px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .contributor-card,
+    .contributor-card:hover {
+        transition: none;
+        transform: none;
+    }
+}
+
+.contributor-card__image {
+    display: block;
+}
+
+.contributor-card__body h2 a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.contributor-card__body h2 a:hover,
+.contributor-card__body h2 a:focus-visible {
+    color: var(--accent-color);
+}
+
+/* Perfil (/colaboradores/<slug>) */
+.contributor-profile {
+    display: grid;
+    grid-template-columns: minmax(240px, 420px) 1fr;
+    gap: 50px;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 40px;
+    align-items: start;
+}
+
+.contributor-profile__image img,
+.contributor-profile__image .media-fallback {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    border: 1px solid #000;
+    box-shadow: 8px 8px 0 var(--accent-color);
+}
+
+.contributor-profile__info {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.contributor-profile__info h1 {
+    font-family: var(--font-titles);
+    font-size: clamp(3rem, 7vw, 5rem);
+    line-height: 0.95;
+    letter-spacing: 1px;
+}
+
+.contributor-profile__bio {
+    color: #333;
+    font-size: 1.05rem;
+    line-height: 1.7;
+    max-width: 60ch;
+}
+
+.contributor-profile .contributor-card__links {
+    margin-top: 10px;
+    padding-top: 0;
+}
+
+.contributor-work {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 40px;
+    border-top: 2px solid #000;
+}
+
+.contributor-work h2 {
+    font-family: var(--font-titles);
+    font-size: 3rem;
+    letter-spacing: 1px;
+    margin-bottom: 10px;
+}
+
+.contributor-work h3 {
+    font-size: 0.8rem;
+    font-weight: 900;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--accent-color);
+    margin: 30px 0 16px;
+}
+
+.contributor-back {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 0 40px 40px;
+}
+
+/* Créditos sobre las tarjetas de Snap */
+.snap-credits {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    font-size: 0.8rem;
+    color: #eee;
+    margin-top: 6px;
+}
+
+.snap-credits a {
+    color: #fff;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.snap-credits a:hover,
+.snap-credits a:focus-visible {
+    color: var(--accent-color);
+}
+
+@media (max-width: 800px) {
+    .contributor-profile {
+        grid-template-columns: 1fr;
+        gap: 30px;
+        padding: 24px 20px;
+    }
+
+    .contributor-work,
+    .contributor-back {
+        padding-left: 20px;
+        padding-right: 20px;
+    }
+}

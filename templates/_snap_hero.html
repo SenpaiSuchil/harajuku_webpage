@@ -11,6 +11,9 @@
             <span class="badge badge--dark">Destacada</span>
             <h2>{{ session.title }}</h2>
             <p>{{ session.date }}{% if session.location %} · {{ session.location }}{% endif %}{% if session.photo_count is not none %} · {{ session.photo_count }} fotos{% endif %}</p>
+            {% if session.credits %}
+            <p class="snap-credits">{% for credit in session.credits %}<span>{{ credit.role }}: {% if credit.url %}<a href="{{ credit.url }}">{{ credit.person }}</a>{% else %}{{ credit.person }}{% endif %}</span>{% endfor %}</p>
+            {% endif %}
         </div>
     </div>
 </article>

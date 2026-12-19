@@ -14,7 +14,7 @@ class AppRoutesTest(unittest.TestCase):
     def test_all_mock_pages_render(self):
         for path in (
             "/", "/fashion", "/beauty", "/vlog", "/snap", "/resources",
-            "/magazine", "/models", "/contact", "/shoplist",
+            "/magazine", "/colaboradores", "/contact", "/shoplist",
         ):
             with self.subTest(path=path):
                 response = self.client.get(path)

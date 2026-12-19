@@ -40,7 +40,12 @@ class FakeStore:
         self.entries = {}
         self.snaps = {}
         self.hero = {}
+        self.contributors = {}
+        self.schema_calls = 0
         self.next_id = 1
+
+    def ensure_schema(self):
+        self.schema_calls += 1
 
     def _id(self):
         self.next_id += 1
@@ -62,7 +67,8 @@ class FakeStore:
         for media_id in set(filter(None, ids)):
             used = any(e["cover_media_id"] == media_id for e in self.entries.values()) \
                 or any(s["cover_media_id"] == media_id for s in self.snaps.values()) \
-                or media_id in self.hero
+                or media_id in self.hero \
+                or any(c["photo_media_id"] == media_id for c in self.contributors.values())
             if not used and media_id in self.media:
                 keys.append(self.media.pop(media_id)["object_key"])
         return keys
@@ -133,9 +139,36 @@ class FakeStore:
         del self.hero[media_id]
         return self._orphans([media_id])
 
+    def list_contributors(self):
+        return [{"id": i, **c, "photo_key": (self.media.get(c["photo_media_id"]) or {}).get("object_key")}
+                for i, c in self.contributors.items()]
+
+    def get_contributor(self, contributor_id):
+        if contributor_id not in self.contributors:
+            raise NotFound(contributor_id)
+        row = self.contributors[contributor_id]
+        media = self.media.get(row["photo_media_id"]) or {}
+        return {"id": contributor_id, **row, "photo_key": media.get("object_key"), "photo_alt": media.get("alt_text")}
+
+    def save_contributor(self, data, media=None, contributor_id=None, remove_photo=False):
+        for other_id, row in self.contributors.items():
+            if other_id != contributor_id and row["slug"] == data["slug"]:
+                raise DuplicateSlug(data["slug"])
+        new_media = self._media(media)
+        old = self.contributors[contributor_id]["photo_media_id"] if contributor_id else None
+        photo = new_media if media else (None if remove_photo else old)
+        contributor_id = contributor_id or self._id()
+        self.contributors[contributor_id] = {
+            **{k: v for k, v in data.items() if k != "photo_alt"}, "photo_media_id": photo}
+        return contributor_id, self._orphans([old] if old != photo else [])
+
+    def delete_contributor(self, contributor_id):
+        return self._orphans([self.contributors.pop(contributor_id)["photo_media_id"]])
+
     def list_media(self):
         return [{"id": i, "object_key": m["object_key"], "alt_text": m["alt_text"], "mime_type": "image/png",
-                 "created_at": None, "entry_count": 0, "snap_count": 0, "in_hero": i in self.hero}
+                 "created_at": None, "entry_count": 0, "snap_count": 0, "contributor_count": 0,
+                 "in_hero": i in self.hero}
                 for i, m in self.media.items()]
 
     def delete_media(self, media_id):
@@ -177,10 +210,10 @@ class AdminPanelTests(unittest.TestCase):
         with self.client.session_transaction() as session:
             return session["csrf"]
 
-    def post(self, url, data, image=None):
+    def post(self, url, data, image=None, field="cover"):
         data = dict(data, csrf=self.token)
         if image is not None:
-            data["cover"] = (io.BytesIO(image), "foto.bin")
+            data[field] = (io.BytesIO(image), "foto.bin")
         return self.client.post(url, data=data, content_type="multipart/form-data")
 
     def test_refuses_to_start_without_a_strong_password(self):
@@ -298,6 +331,92 @@ class AdminPanelTests(unittest.TestCase):
         self.assertEqual(self.store.hero, {})
         self.assertEqual(self.storage.objects, {})
 
+    def contributor_form(self, **overrides):
+        data = {"name": "Paola MUA", "slug": "", "role_makeup": "on", "role_model": "on",
+                "bio": "Maquillaje jirai kei.", "location": "Tlaquepaque", "link_instagram": "@paola.mua",
+                "link_website": "paola.example.com", "sort_order": "2", "is_published": "on", "photo_alt": ""}
+        data.update(overrides)
+        return data
+
+    def test_schema_is_ensured_once(self):
+        self.client.get("/login")
+        self.client.get("/login")
+        self.assertEqual(self.store.schema_calls, 1)
+
+    def test_create_contributor_with_photo_and_links(self):
+        self.token = self.login()
+        response = self.post("/contributors/new", self.contributor_form(), image=JPEG, field="photo")
+        self.assertEqual(response.status_code, 302)
+        row = next(iter(self.store.contributors.values()))
+        self.assertEqual(row["slug"], "paola-mua")
+        self.assertEqual(row["roles"], ["model", "makeup"])
+        self.assertEqual(row["links"], [{"platform": "instagram", "url": "https://instagram.com/paola.mua"},
+                                        {"platform": "website", "url": "https://paola.example.com"}])
+        self.assertEqual(row["sort_order"], 2)
+        media = self.store.media[row["photo_media_id"]]
+        self.assertRegex(media["object_key"], r"^contributors/paola-mua/[0-9a-f]{64}\.jpg$")
+        self.assertEqual(media["alt_text"], "Paola MUA")  # sin alt, usa el nombre
+        page = self.client.get("/contributors").get_data(as_text=True)
+        self.assertIn("Maquillaje", page)
+
+    def test_contributor_requires_role_and_valid_links(self):
+        self.token = self.login()
+        response = self.post("/contributors/new", self.contributor_form(
+            role_makeup="", role_model="", link_instagram="dos palabras", bio="x" * 700))
+        self.assertEqual(response.status_code, 422)
+        body = response.get_data(as_text=True)
+        self.assertIn("al menos un rol", body)
+        self.assertIn("Instagram: escribe @usuario", body)
+        self.assertIn("muy larga", body)
+        self.assertIn('value="dos palabras"', body)
+        self.assertEqual(self.store.contributors, {})
+
+    def test_edit_and_delete_contributor_cleans_up_photos(self):
+        self.token = self.login()
+        self.post("/contributors/new", self.contributor_form(), image=PNG, field="photo")
+        contributor_id = next(iter(self.store.contributors))
+        first_key = next(iter(self.storage.objects))
+        edit_page = self.client.get(f"/contributors/{contributor_id}").get_data(as_text=True)
+        self.assertIn('value="https://instagram.com/paola.mua"', edit_page)
+        self.post(f"/contributors/{contributor_id}", self.contributor_form(slug="paola-mua"), image=JPEG, field="photo")
+        self.assertEqual(self.storage.removed, [first_key])
+        self.post(f"/contributors/{contributor_id}/delete", {})
+        self.assertEqual(self.store.contributors, {})
+        self.assertEqual(self.storage.objects, {})
+
+    def test_entry_credits_link_directory_people_and_keep_typed_names(self):
+        self.token = self.login()
+        self.post("/contributors/new", self.contributor_form(), image=PNG, field="photo")
+        person_id = next(iter(self.store.contributors))
+        form = entry_form(
+            credit_role_0="makeup", credit_contributor_0=str(person_id),
+            credit_role_1="model", credit_contributor_1=str(person_id), credit_name_1="ignorado",
+            credit_role_2="makeup", credit_contributor_2=str(person_id),  # duplicado
+            credit_role_3="photography", credit_name_3="@foto_externo",
+        )
+        form.pop("credit_name_0"); form.pop("credit_url_0")
+        self.assertEqual(self.post("/entries/new", form).status_code, 302)
+        entry_id = next(iter(self.store.entries))
+        entry = self.store.entries[entry_id]
+        self.assertEqual(entry["linked_credits"], [{"contributor_id": person_id, "role": "makeup"},
+                                                   {"contributor_id": person_id, "role": "model"}])
+        self.assertEqual(entry["credits"], [{"role": "photography", "person": {"name": "@foto_externo"}}])
+        page = self.client.get(f"/entries/{entry_id}").get_data(as_text=True)
+        self.assertIn(f'<option value="{person_id}" selected>Paola MUA</option>', page)
+        self.assertIn('value="@foto_externo"', page)
+
+    def test_snap_credits_only_from_directory(self):
+        self.token = self.login()
+        self.post("/contributors/new", self.contributor_form(is_published=""))
+        person_id = next(iter(self.store.contributors))
+        page = self.client.get("/snaps/new").get_data(as_text=True)
+        self.assertIn("Paola MUA (oculto)", page)
+        self.assertNotIn('name="credit_name_0"', page)
+        self.post("/snaps/new", {"title": "Sesión", "occurred_on": "2026-12-01",
+                                 "credit_role_0": "photography", "credit_contributor_0": str(person_id)})
+        snap = next(iter(self.store.snaps.values()))
+        self.assertEqual(snap["linked_credits"], [{"contributor_id": person_id, "role": "photography"}])
+
 
 class FormHelperTests(unittest.TestCase):
     def test_sniff_image_recognizes_formats(self):
@@ -365,11 +484,20 @@ class StoreSqlTests(unittest.TestCase):
         self.assertIn("home_hero", orphan_query[0])
         self.assertEqual(orphan_query[1], ([3],))
 
+    def test_save_replaces_linked_credits(self):
+        cursor = self.Cursor([{"cover_media_id": None}])
+        data = {**self.entry_data(), "linked_credits": [{"contributor_id": 4, "role": "model"},
+                                                        {"contributor_id": 5, "role": "photography"}]}
+        self.store_with(cursor).save_entry(data, entry_id=11)
+        link_queries = [q for q in cursor.queries if "entry_contributors" in q[0]]
+        self.assertEqual(link_queries[0], ("DELETE FROM entry_contributors WHERE entry_id = %s", (11,)))
+        self.assertEqual([q[1] for q in link_queries[1:]], [(11, 4, "model", 0), (11, 5, "photography", 1)])
+
     def test_update_keeping_cover_does_not_delete_anything(self):
         cursor = self.Cursor([{"cover_media_id": 3}])
         _, orphaned = self.store_with(cursor).save_entry(self.entry_data(), entry_id=11)
         self.assertEqual(orphaned, [])
-        self.assertFalse(any("DELETE" in q[0] for q in cursor.queries))
+        self.assertFalse(any("DELETE FROM media_assets" in q[0] for q in cursor.queries))
 
 
 if __name__ == "__main__":

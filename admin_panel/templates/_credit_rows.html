@@ -1,0 +1,24 @@
+{# Filas de crédito. v.credits: [{role, contributor_id, name, url}]. linked_only: solo directorio (Snap). #}
+<div class="credits {{ 'linked-only' if linked_only }}">
+  <span class="head">Rol</span><span class="head">Persona del directorio</span>
+  {% if not linked_only %}<span class="head">…o nombre</span><span class="head">Enlace</span>{% endif %}
+  {% for i in range(credit_rows) %}
+    {% set c = v.credits[i] if v.credits and i < v.credits | length else {} %}
+    <select name="credit_role_{{ i }}" aria-label="Rol {{ i + 1 }}">
+      {% for role, label in credit_roles.items() %}
+        <option value="{{ role }}" {{ 'selected' if c.role == role }}>{{ label }}</option>
+      {% endfor %}
+      {% if c.role and c.role not in credit_roles %}<option value="{{ c.role }}" selected>{{ c.role }}</option>{% endif %}
+    </select>
+    <select name="credit_contributor_{{ i }}" aria-label="Persona del directorio {{ i + 1 }}">
+      <option value="">—</option>
+      {% for person in directory or [] %}
+        <option value="{{ person.id }}" {{ 'selected' if c.contributor_id == person.id }}>{{ person.name }}{{ '' if person.is_published else ' (oculto)' }}</option>
+      {% endfor %}
+    </select>
+    {% if not linked_only %}
+    <input type="text" name="credit_name_{{ i }}" value="{{ c.name }}" placeholder="Nombre o @usuario" aria-label="Nombre {{ i + 1 }}">
+    <input type="url" name="credit_url_{{ i }}" value="{{ c.url }}" placeholder="https://instagram.com/…" aria-label="Enlace {{ i + 1 }}">
+    {% endif %}
+  {% endfor %}
+</div>

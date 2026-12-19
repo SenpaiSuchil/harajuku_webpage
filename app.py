@@ -6,9 +6,11 @@ from flask import (
     abort,
     current_app,
     g,
+    redirect,
     render_template,
     request,
     stream_with_context,
+    url_for,
 )
 from werkzeug.http import http_date
 from werkzeug.utils import secure_filename
@@ -202,9 +204,41 @@ def magazine():
     return render_template("6_magazine.html")
 
 
+@app.route("/colaboradores")
+def contributors():
+    role = request.args.get("role") or None
+    content = content_repository().list_contributors(
+        role=role,
+        page=requested_page(),
+        per_page=current_app.config["CONTENT_PER_PAGE"] * 2,
+    )
+    return render_template(
+        "7_contributors.html",
+        contributors=content["items"],
+        roles=content["roles"],
+        pagination=content["pagination"],
+        selected_role=role,
+    )
+
+
+@app.route("/colaboradores/<slug>")
+def contributor_detail(slug):
+    content = content_repository().get_contributor(slug)
+    if content is None:
+        abort(404)
+    return render_template(
+        "7_contributor_detail.html",
+        person=content["contributor"],
+        fashion=content["fashion"],
+        beauty=content["beauty"],
+        snaps=content["snaps"],
+    )
+
+
 @app.route("/models")
 def models():
-    return render_template("7_models.html")
+    # La antigua página «Modelos» ahora es el filtro de modelos dentro de Colaboradores.
+    return redirect(url_for("contributors", role="model"), code=301)
 
 
 @app.route("/contact")

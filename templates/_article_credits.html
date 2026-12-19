@@ -6,7 +6,7 @@
         <li>
             <span class="credits-role">{{ credit.role }}:</span>
             <span class="credits-person">
-                {% if credit.url %}<a href="{{ credit.url }}" rel="noopener noreferrer">{{ credit.person }}</a>{% else %}{{ credit.person }}{% endif %}
+                {% if credit.url and credit.internal %}<a href="{{ credit.url }}" class="credits-profile">{{ credit.person }}</a>{% elif credit.url %}<a href="{{ credit.url }}" rel="noopener noreferrer">{{ credit.person }}</a>{% else %}{{ credit.person }}{% endif %}
             </span>
         </li>
         {% endfor %}

@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Editar' if contributor_id else 'Nuevo' }} colaborador{% endblock %}
+{% block content %}
+<h1>{{ 'Editar colaborador' if contributor_id else 'Nuevo colaborador' }}</h1>
+<form method="post" enctype="multipart/form-data">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+
+  <div class="card">
+    <div class="grid">
+      <div>
+        <label for="name">Nombre o nombre artístico</label>
+        <input type="text" id="name" name="name" value="{{ v.name }}" required data-slug-source>
+      </div>
+      <div>
+        <label for="slug">Slug</label>
+        <input type="text" id="slug" name="slug" value="{{ v.slug }}" pattern="[a-z0-9]+(-[a-z0-9]+)*" data-slug-target>
+      </div>
+      <div>
+        <label for="location">Lugar (opcional)</label>
+        <input type="text" id="location" name="location" value="{{ v.location }}" placeholder="Guadalajara">
+      </div>
+    </div>
+
+    <label>Roles en la comunidad</label>
+    {% for role, labels in contributor_roles.items() %}
+      <label class="inline"><input type="checkbox" name="role_{{ role }}" {{ 'checked' if role in (v.roles or []) }}> {{ labels[0] }}</label>
+    {% endfor %}
+    <p class="hint">Puede tener varios. Cada rol es un filtro en la página pública.</p>
+
+    <label for="bio">Reseña corta</label>
+    <textarea id="bio" name="bio" maxlength="{{ bio_max }}" rows="4" style="min-height:6rem">{{ v.bio }}</textarea>
+    <p class="hint">2–3 frases sobre lo que hace en la comunidad. Máximo {{ bio_max }} caracteres.</p>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">Foto</h2>
+    <div class="grid">
+      <div>
+        {% if v.photo_key %}
+          <img class="thumb big" src="{{ url_for('media', object_key=v.photo_key) }}" alt="">
+          <p class="hint">Foto actual. Elige otra para reemplazarla.</p>
+          {% if contributor_id %}<label class="inline"><input type="checkbox" name="remove_photo"> Quitar la foto</label>{% endif %}
+        {% endif %}
+        <img id="photo-preview" class="thumb big" alt="" hidden>
+      </div>
+      <div>
+        <label for="photo">Archivo (se recorta en cuadrado)</label>
+        <input type="file" id="photo" name="photo" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" data-preview="photo-preview">
+        <label for="photo_alt">Texto alternativo</label>
+        <input type="text" id="photo_alt" name="photo_alt" value="{{ v.photo_alt }}" placeholder="Si lo dejas vacío se usa el nombre">
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">Redes sociales</h2>
+    <p class="hint">Escribe <code>@usuario</code> o pega el enlace completo. Deja vacías las que no use.</p>
+    <div class="grid">
+      {% for platform, info in social_platforms.items() %}
+      <div>
+        <label for="link_{{ platform }}">{{ info[0] }}</label>
+        <input type="text" id="link_{{ platform }}" name="link_{{ platform }}" value="{{ (v.links or {}).get(platform, '') }}"
+               placeholder="{{ 'https://…' if not info[1] else '@usuario' }}">
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="grid">
+      <div>
+        <label for="sort_order">Orden</label>
+        <input type="number" id="sort_order" name="sort_order" value="{{ v.sort_order }}" step="1">
+        <p class="hint">Menor aparece primero. Deja 0 para orden alfabético.</p>
+      </div>
+      <div>
+        <label>&nbsp;</label>
+        <label class="inline"><input type="checkbox" name="is_published" {{ 'checked' if v.is_published }}> Visible en el sitio</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-actions">
+    <button>Guardar</button>
+    <a class="btn secondary" href="{{ url_for('contributors') }}">Cancelar</a>
+  </div>
+</form>
+{% endblock %}

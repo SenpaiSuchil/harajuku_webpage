@@ -139,6 +139,58 @@ GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO harajuku_admin;
 ALTER DEFAULT PRIVILEGES FOR ROLE harajuku_admin IN SCHEMA public
     GRANT SELECT ON TABLES TO harajuku_reader;
 
+-- BEGIN contributors
+-- Personas de la comunidad (modelos, fotografía, redacción, maquillaje, marcas…).
+-- admin_panel también ejecuta este bloque al arrancar como harajuku_admin, así que
+-- debe ser idempotente y no requerir superusuario.
+CREATE TABLE IF NOT EXISTS contributors (
+    id              BIGSERIAL PRIMARY KEY,
+    slug            TEXT NOT NULL UNIQUE,
+    name            TEXT NOT NULL CHECK (name <> ''),
+    roles           JSONB NOT NULL DEFAULT '[]'::jsonb,
+    bio             TEXT,
+    location        TEXT,
+    photo_media_id  BIGINT REFERENCES media_assets(id) ON DELETE SET NULL,
+    links           JSONB NOT NULL DEFAULT '[]'::jsonb,
+    sort_order      INTEGER NOT NULL DEFAULT 0,
+    is_published    BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_contributors_published ON contributors(is_published, sort_order, name);
+CREATE INDEX IF NOT EXISTS idx_contributors_roles ON contributors USING GIN(roles);
+DROP TRIGGER IF EXISTS update_contributors_updated_at ON contributors;
+CREATE TRIGGER update_contributors_updated_at
+    BEFORE UPDATE ON contributors
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+ALTER TABLE contributors OWNER TO harajuku_admin;
+ALTER SEQUENCE contributors_id_seq OWNER TO harajuku_admin;
+GRANT SELECT ON TABLE contributors TO harajuku_reader;
+
+-- Créditos enlazados: quién participó en cada entrada y sesión Snap, y con qué rol.
+-- Borrar la entrada/sesión o la persona borra solo el enlace.
+CREATE TABLE IF NOT EXISTS entry_contributors (
+    entry_id        BIGINT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+    contributor_id  BIGINT NOT NULL REFERENCES contributors(id) ON DELETE CASCADE,
+    role            TEXT NOT NULL CHECK (role <> ''),
+    sort_order      INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (entry_id, contributor_id, role)
+);
+CREATE INDEX IF NOT EXISTS idx_entry_contributors_contributor ON entry_contributors(contributor_id);
+CREATE TABLE IF NOT EXISTS snap_contributors (
+    snap_id         BIGINT NOT NULL REFERENCES snap_sessions(id) ON DELETE CASCADE,
+    contributor_id  BIGINT NOT NULL REFERENCES contributors(id) ON DELETE CASCADE,
+    role            TEXT NOT NULL CHECK (role <> ''),
+    sort_order      INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (snap_id, contributor_id, role)
+);
+CREATE INDEX IF NOT EXISTS idx_snap_contributors_contributor ON snap_contributors(contributor_id);
+ALTER TABLE entry_contributors OWNER TO harajuku_admin;
+ALTER TABLE snap_contributors OWNER TO harajuku_admin;
+GRANT SELECT ON TABLE entry_contributors, snap_contributors TO harajuku_reader;
+-- END contributors
+
+COMMENT ON TABLE contributors IS 'Colaboradores de la comunidad mostrados en /colaboradores';
 COMMENT ON TABLE media_assets IS 'Metadatos de imágenes y PDFs almacenados en RustFS';
 COMMENT ON TABLE entries IS 'Contenido editorial de Fashion y Beauty';
 COMMENT ON TABLE snap_sessions IS 'Sesiones de fotos para Snap';

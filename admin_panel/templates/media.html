@@ -7,7 +7,7 @@
 {% if media %}
 <div class="gallery">
   {% for m in media %}
-  {% set uses = m.entry_count + m.snap_count + (1 if m.in_hero else 0) %}
+  {% set uses = m.entry_count + m.snap_count + (m.contributor_count or 0) + (1 if m.in_hero else 0) %}
   <div class="card">
     <a href="{{ url_for('media', object_key=m.object_key) }}" target="_blank" rel="noopener">
       <img src="{{ url_for('media', object_key=m.object_key) }}" alt="{{ m.alt_text }}" loading="lazy">
@@ -17,6 +17,7 @@
     <p>
       {% if m.entry_count %}<span class="pill">{{ m.entry_count }} entrada(s)</span>{% endif %}
       {% if m.snap_count %}<span class="pill">{{ m.snap_count }} sesión(es)</span>{% endif %}
+      {% if m.contributor_count %}<span class="pill">{{ m.contributor_count }} colaborador(es)</span>{% endif %}
       {% if m.in_hero %}<span class="pill">Hero</span>{% endif %}
       {% if not uses %}<span class="pill off">Sin usar</span>{% endif %}
     </p>

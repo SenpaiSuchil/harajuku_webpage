@@ -106,20 +106,9 @@
     </div>
 
     <label>Créditos</label>
-    <div class="credits">
-      {% for i in range(credit_rows) %}
-        {% set c = v.credits[i] if v.credits and i < v.credits | length else {} %}
-        <select name="credit_role_{{ i }}" aria-label="Rol {{ i + 1 }}">
-          {% for role, label in credit_roles.items() %}
-            <option value="{{ role }}" {{ 'selected' if c.role == role }}>{{ label }}</option>
-          {% endfor %}
-          {% if c.role and c.role not in credit_roles %}<option value="{{ c.role }}" selected>{{ c.role }}</option>{% endif %}
-        </select>
-        <input type="text" name="credit_name_{{ i }}" value="{{ c.name }}" placeholder="Nombre o @usuario" aria-label="Nombre {{ i + 1 }}">
-        <input type="url" name="credit_url_{{ i }}" value="{{ c.url }}" placeholder="https://instagram.com/…" aria-label="Enlace {{ i + 1 }}">
-      {% endfor %}
-    </div>
-    <p class="hint">Deja el nombre vacío en las filas que no uses.</p>
+    {% include "_credit_rows.html" %}
+    <p class="hint">Elige a la persona del directorio de <a href="{{ url_for('contributors') }}">Colaboradores</a> para enlazar su perfil,
+      o escribe nombre y enlace si no está en el directorio. Deja vacías las filas que no uses.</p>
   </div>
 
   <div class="card">

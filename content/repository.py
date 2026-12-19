@@ -5,9 +5,10 @@ from datetime import date, datetime
 from math import ceil
 from urllib.parse import urlsplit
 
-from flask import url_for
+from flask import g, url_for
 
 from . import mocks
+from .contributors import CONTRIBUTOR_ROLES, CREDIT_ROLES, contributor_view, linked_credit_views, role_filters
 from .db import fetch_all, fetch_one
 from .errors import ContentError
 from .media import media_url
@@ -20,7 +21,12 @@ ROLE_LABELS = {
     "model": "Modelo",
     "coord": "Coord",
     "styling": "Estilismo",
+    **CREDIT_ROLES,
 }
+
+
+def profile_url(slug):
+    return url_for("contributor_detail", slug=slug)
 
 
 def slugify(value):
@@ -117,7 +123,7 @@ def article_view(raw):
         "is_coord": entry_kind(raw) == "coord",
         "body": raw.get("body") if "body" in raw else raw.get("body_html"),
         "tags": raw.get("tags") or [],
-        "credits": normalize_credits(raw.get("credits")),
+        "credits": linked_credit_views(raw.get("linked_credits"), profile_url) + normalize_credits(raw.get("credits")),
         "details": details,
     }
 
@@ -149,6 +155,7 @@ def session_view(raw):
         "date": format_date(raw.get("date") or raw.get("occurred_on")),
         "location": raw.get("location") or "",
         "photo_count": raw.get("photo_count"),
+        "credits": linked_credit_views(raw.get("linked_credits"), profile_url),
     }
 
 
@@ -251,6 +258,32 @@ class MockContentRepository:
             "pagination": pagination,
         }
 
+    def list_contributors(self, role=None, page=1, per_page=12):
+        people = [person for person in mocks.CONTRIBUTORS if not role or role in person["roles"]]
+        pagination = pagination_view(page, per_page, len(people))
+        start = (pagination["page"] - 1) * per_page
+        return {
+            "items": [contributor_view(person, media_url) for person in people[start:start + per_page]],
+            "roles": role_filters(),
+            "pagination": pagination,
+        }
+
+    def get_contributor(self, slug):
+        person = next((p for p in mocks.CONTRIBUTORS if p["slug"] == slug), None)
+        if person is None:
+            return None
+
+        def credited(item):
+            return any(link["slug"] == slug for link in item.get("linked_credits") or [])
+
+        fashion = [mocks.FEATURED_ARTICLE, *mocks.FASHION_ARTICLES]
+        return {
+            "contributor": contributor_view(person, media_url),
+            "fashion": [article_view(item) for item in fashion if credited(item)],
+            "beauty": [product_view(item) for item in mocks.BEAUTY_PRODUCTS if credited(item)],
+            "snaps": [session_view(item) for item in [mocks.SNAP_FEATURED, *mocks.SNAP_SESSIONS] if credited(item)],
+        }
+
 
 ENTRY_SELECT = """
     SELECT e.id, e.section, e.kind, e.slug, e.title, e.excerpt, e.body_html,
@@ -264,8 +297,44 @@ ENTRY_SELECT = """
 PUBLISHED = "e.is_published = TRUE AND e.published_at <= NOW()"
 
 
+LINKED_CREDITS = {
+    "entry": ("entry_contributors", "entry_id"),
+    "snap": ("snap_contributors", "snap_id"),
+}
+
+
 class PostgresContentRepository:
     """PostgreSQL implementation. It only reads published editorial content."""
+
+    def _contributors_ready(self):
+        # La tabla la crea admin_panel o bootstrap_db.py; antes de eso no hay colaboradores ni créditos enlazados.
+        if "contributors_ready" not in g:
+            row = fetch_one("SELECT to_regclass('public.entry_contributors') IS NOT NULL AS ready")
+            g.contributors_ready = bool(row and row.get("ready"))
+        return g.contributors_ready
+
+    def _attach_credits(self, kind, rows):
+        """Añade linked_credits a cada fila (entradas o sesiones) con una sola consulta."""
+        ids = [row["id"] for row in rows if row and row.get("id") is not None]
+        if not ids or not self._contributors_ready():
+            return rows
+        table, column = LINKED_CREDITS[kind]
+        links = fetch_all(
+            f"""
+            SELECT l.{column} AS owner_id, l.role, c.name, c.slug, c.is_published
+            FROM {table} AS l JOIN contributors AS c ON c.id = l.contributor_id
+            WHERE l.{column} = ANY(%(ids)s)
+            ORDER BY l.{column}, l.sort_order
+            """,
+            {"ids": ids},
+        )
+        by_owner = {}
+        for link in links:
+            by_owner.setdefault(link["owner_id"], []).append(link)
+        for row in rows:
+            if row:
+                row["linked_credits"] = by_owner.get(row.get("id"), [])
+        return rows
 
     def _categories(self, section):
         rows = fetch_all(
@@ -355,6 +424,7 @@ class PostgresContentRepository:
         )
         if raw is None:
             return None
+        self._attach_credits("entry", [raw])
         related = fetch_all(
             ENTRY_SELECT + f"""
             WHERE {PUBLISHED} AND e.section = 'fashion' AND e.slug <> %(slug)s
@@ -392,7 +462,7 @@ class PostgresContentRepository:
         })
         rows = fetch_all(
             """
-            SELECT s.slug, s.title, s.occurred_on, s.location, s.photo_count,
+            SELECT s.id, s.slug, s.title, s.occurred_on, s.location, s.photo_count,
                    m.bucket AS cover_bucket, m.object_key AS cover_key,
                    m.alt_text AS cover_alt
             FROM snap_sessions AS s
@@ -407,7 +477,7 @@ class PostgresContentRepository:
         if pagination["page"] == 1:
             row = fetch_one(
                 """
-                SELECT s.slug, s.title, s.occurred_on, s.location, s.photo_count,
+                SELECT s.id, s.slug, s.title, s.occurred_on, s.location, s.photo_count,
                        m.bucket AS cover_bucket, m.object_key AS cover_key,
                        m.alt_text AS cover_alt
                 FROM snap_sessions AS s
@@ -417,11 +487,89 @@ class PostgresContentRepository:
                 LIMIT 1
                 """
             )
-            featured = session_view(row) if row else None
+            featured = session_view(self._attach_credits("snap", [row])[0]) if row else None
+        self._attach_credits("snap", rows)
         return {
             "featured": featured,
             "items": [session_view(row) for row in rows],
             "pagination": pagination,
+        }
+
+    def list_contributors(self, role=None, page=1, per_page=12):
+        if not self._contributors_ready():
+            return {"items": [], "roles": role_filters(), "pagination": pagination_view(1, per_page, 0)}
+        conditions = ["c.is_published = TRUE"]
+        params = {}
+        if role in CONTRIBUTOR_ROLES:
+            conditions.append("c.roles ? %(role)s")
+            params["role"] = role
+        where = " AND ".join(conditions)
+        count = fetch_one(f"SELECT COUNT(*) AS total FROM contributors AS c WHERE {where}", params)
+        pagination = pagination_view(page, per_page, count["total"])
+        params.update({"limit": per_page, "offset": (pagination["page"] - 1) * per_page})
+        rows = fetch_all(
+            f"""
+            SELECT c.slug, c.name, c.roles, c.bio, c.location, c.links,
+                   m.bucket AS photo_bucket, m.object_key AS photo_key, m.alt_text AS photo_alt
+            FROM contributors AS c
+            LEFT JOIN media_assets AS m ON m.id = c.photo_media_id
+            WHERE {where}
+            ORDER BY c.sort_order, c.name, c.id
+            LIMIT %(limit)s OFFSET %(offset)s
+            """,
+            params,
+        )
+        return {
+            "items": [contributor_view(row, media_url) for row in rows],
+            "roles": role_filters(),
+            "pagination": pagination,
+        }
+
+    def get_contributor(self, slug):
+        if not self._contributors_ready():
+            return None
+        person = fetch_one(
+            """
+            SELECT c.id, c.slug, c.name, c.roles, c.bio, c.location, c.links,
+                   m.bucket AS photo_bucket, m.object_key AS photo_key, m.alt_text AS photo_alt
+            FROM contributors AS c
+            LEFT JOIN media_assets AS m ON m.id = c.photo_media_id
+            WHERE c.slug = %(slug)s AND c.is_published = TRUE
+            """,
+            {"slug": slug},
+        )
+        if person is None:
+            return None
+        entries = fetch_all(
+            ENTRY_SELECT + f"""
+            WHERE {PUBLISHED}
+              AND EXISTS (SELECT 1 FROM entry_contributors AS l
+                          WHERE l.entry_id = e.id AND l.contributor_id = %(id)s)
+            ORDER BY e.published_at DESC, e.id DESC
+            LIMIT 60
+            """,
+            {"id": person["id"]},
+        )
+        snaps = fetch_all(
+            """
+            SELECT s.id, s.slug, s.title, s.occurred_on, s.location, s.photo_count,
+                   m.bucket AS cover_bucket, m.object_key AS cover_key, m.alt_text AS cover_alt
+            FROM snap_sessions AS s
+            LEFT JOIN media_assets AS m ON m.id = s.cover_media_id
+            WHERE s.is_published = TRUE
+              AND EXISTS (SELECT 1 FROM snap_contributors AS l
+                          WHERE l.snap_id = s.id AND l.contributor_id = %(id)s)
+            ORDER BY s.occurred_on DESC, s.id DESC
+            LIMIT 60
+            """,
+            {"id": person["id"]},
+        )
+        self._attach_credits("snap", snaps)
+        return {
+            "contributor": contributor_view(person, media_url),
+            "fashion": [article_view(row) for row in entries if row["section"] == "fashion"],
+            "beauty": [product_view(row) for row in entries if row["section"] == "beauty"],
+            "snaps": [session_view(row) for row in snaps],
         }
 
 

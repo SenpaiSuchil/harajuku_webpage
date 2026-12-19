@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Fotos{% endblock %}
+{% block content %}
+<h1>Fotos ({{ media | length }})</h1>
+<p class="hint">Todas las imágenes registradas en el bucket <code>{{ bucket }}</code>. Al editar o eliminar entradas,
+  las imágenes que ya nadie usa se borran solas; aquí puedes borrar cualquiera a mano.</p>
+{% if media %}
+<div class="gallery">
+  {% for m in media %}
+  {% set uses = m.entry_count + m.snap_count + (1 if m.in_hero else 0) %}
+  <div class="card">
+    <a href="{{ url_for('media', object_key=m.object_key) }}" target="_blank" rel="noopener">
+      <img src="{{ url_for('media', object_key=m.object_key) }}" alt="{{ m.alt_text }}" loading="lazy">
+    </a>
+    <p class="small">{{ m.alt_text }}</p>
+    <p class="small">{{ m.object_key }}</p>
+    <p>
+      {% if m.entry_count %}<span class="pill">{{ m.entry_count }} entrada(s)</span>{% endif %}
+      {% if m.snap_count %}<span class="pill">{{ m.snap_count }} sesión(es)</span>{% endif %}
+      {% if m.in_hero %}<span class="pill">Hero</span>{% endif %}
+      {% if not uses %}<span class="pill off">Sin usar</span>{% endif %}
+    </p>
+    <form method="post" action="{{ url_for('media_delete', media_id=m.id) }}"
+          data-confirm="{% if uses %}Esta foto se usa en {{ uses }} lugar(es): quedarán sin imagen. {% endif %}¿Borrar la foto definitivamente?">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <button class="danger">Borrar</button>
+    </form>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

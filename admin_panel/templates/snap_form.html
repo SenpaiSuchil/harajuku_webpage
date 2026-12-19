@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Editar' if snap_id else 'Nueva' }} sesión{% endblock %}
+{% block content %}
+<h1>{{ 'Editar sesión Snap' if snap_id else 'Nueva sesión Snap' }}</h1>
+<form method="post" enctype="multipart/form-data">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+  <div class="card">
+    <label for="title">Título</label>
+    <input type="text" id="title" name="title" value="{{ v.title }}" required data-slug-source>
+    <label for="slug">Slug</label>
+    <input type="text" id="slug" name="slug" value="{{ v.slug }}" pattern="[a-z0-9]+(-[a-z0-9]+)*" data-slug-target>
+    <div class="grid">
+      <div>
+        <label for="occurred_on">Fecha de la sesión</label>
+        <input type="date" id="occurred_on" name="occurred_on" value="{{ v.occurred_on }}" required>
+      </div>
+      <div>
+        <label for="location">Lugar</label>
+        <input type="text" id="location" name="location" value="{{ v.location }}" placeholder="Parque Agua Azul">
+      </div>
+      <div>
+        <label for="photo_count">Número de fotos</label>
+        <input type="number" id="photo_count" name="photo_count" min="0" value="{{ v.photo_count }}">
+      </div>
+      <div>
+        <label for="published_at">Fecha de publicación (opcional)</label>
+        <input type="datetime-local" id="published_at" name="published_at" value="{{ v.published_at }}">
+        <p class="hint">Si la dejas vacía y marcas «Publicado», se usa ahora.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">Foto de portada</h2>
+    <div class="grid">
+      <div>
+        {% if v.cover_key %}
+          <img class="thumb big" src="{{ url_for('media', object_key=v.cover_key) }}" alt="">
+          {% if snap_id %}<label class="inline"><input type="checkbox" name="remove_cover"> Quitar la portada</label>{% endif %}
+        {% endif %}
+        <img id="cover-preview" class="thumb big" alt="" hidden>
+      </div>
+      <div>
+        <label for="cover">Archivo</label>
+        <input type="file" id="cover" name="cover" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" data-preview="cover-preview">
+        <label for="cover_alt">Texto alternativo</label>
+        <input type="text" id="cover_alt" name="cover_alt" value="{{ v.cover_alt }}">
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <label class="inline"><input type="checkbox" name="is_published" {{ 'checked' if v.is_published }}> Publicado</label>
+    <label class="inline"><input type="checkbox" name="is_featured" {{ 'checked' if v.is_featured }}> Destacado</label>
+  </div>
+  <div class="footer-actions">
+    <button>Guardar</button>
+    <a class="btn secondary" href="{{ url_for('snaps') }}">Cancelar</a>
+  </div>
+</form>
+{% endblock %}

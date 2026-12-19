@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Fashion / Beauty{% endblock %}
+{% block content %}
+<h1>Fashion / Beauty
+  <a class="btn" href="{{ url_for('entry_new', section='fashion') }}">+ Nueva en Fashion</a>
+  <a class="btn" href="{{ url_for('entry_new', section='beauty') }}">+ Nueva en Beauty</a>
+</h1>
+{% for section, label in sections.items() %}
+  {% set rows = entries | selectattr('section', 'equalto', section) | list %}
+  <h2>{{ label }} ({{ rows | length }})</h2>
+  {% if rows %}
+  <table>
+    <tr><th></th><th>Título</th><th>Tipo</th><th>Fecha</th><th>Estado</th><th></th></tr>
+    {% for e in rows %}
+    <tr id="entry-{{ e.id }}">
+      <td>{% if e.cover_key %}<img class="thumb" src="{{ url_for('media', object_key=e.cover_key) }}" alt="" loading="lazy">{% endif %}</td>
+      <td><a href="{{ url_for('entry_edit', entry_id=e.id) }}">{{ e.title }}</a><div class="small">/{{ e.slug }}</div></td>
+      <td>{{ kind_labels.get(e.kind, e.kind) }}</td>
+      <td>{{ e.published_at.strftime('%d/%m/%Y') if e.published_at }}</td>
+      <td>
+        <span class="pill {{ 'on' if e.is_published else 'off' }}">{{ 'Publicado' if e.is_published else 'Borrador' }}</span>
+        {% if e.is_featured %}<span class="pill">Destacado</span>{% endif %}
+      </td>
+      <td class="actions">
+        <a class="btn secondary" href="{{ url_for('entry_edit', entry_id=e.id) }}">Editar</a>
+        <form method="post" action="{{ url_for('entry_delete', entry_id=e.id) }}"
+              data-confirm="¿Eliminar «{{ e.title }}»? Esto no se puede deshacer. Su imagen se borra si nadie más la usa.">
+          <input type="hidden" name="csrf" value="{{ csrf_token }}">
+          <button class="danger">Eliminar</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="hint">Aún no hay entradas.</p>
+  {% endif %}
+{% endfor %}
+{% endblock %}

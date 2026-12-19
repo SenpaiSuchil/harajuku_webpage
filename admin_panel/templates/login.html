@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Entrar{% endblock %}
+{% block content %}
+<div class="card" style="max-width:380px;margin:4rem auto;">
+  <h1>Harajuku GDL · Admin</h1>
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <label for="password">Contraseña del panel</label>
+    <input type="password" id="password" name="password" autofocus required autocomplete="current-password">
+    <p class="hint">Es <code>ADMIN_PANEL_PASSWORD</code> del <code>.env</code> del servidor.</p>
+    <div class="footer-actions"><button>Entrar</button></div>
+  </form>
+</div>
+{% endblock %}

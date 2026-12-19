@@ -10,6 +10,35 @@ services:
       - "${ADMIN_BIND_ADDRESS:-127.0.0.1}:${ADMIN_RUSTFS_API_PORT:-9000}:9000"
       - "${ADMIN_BIND_ADDRESS:-127.0.0.1}:${ADMIN_RUSTFS_CONSOLE_PORT:-9001}:9001"
 
+  # Panel web de administración. Solo existe con este override activo y solo
+  # escucha en 127.0.0.1 del servidor: se abre desde tu PC por túnel SSH.
+  admin:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: harajuku_admin
+    restart: "no"
+    command: ["gunicorn", "-c", "admin_panel/gunicorn.conf.py", "admin_panel.wsgi:app"]
+    ports:
+      - "${ADMIN_BIND_ADDRESS:-127.0.0.1}:${ADMIN_PANEL_PORT:-8100}:8100"
+    environment:
+      ADMIN_PANEL_PASSWORD: ${ADMIN_PANEL_PASSWORD:?Define ADMIN_PANEL_PASSWORD en .env}
+      ADMIN_PANEL_SECRET_KEY: ${ADMIN_PANEL_SECRET_KEY:-}
+      DATABASE_ADMIN_URL: ${DATABASE_ADMIN_URL:?Define DATABASE_ADMIN_URL en .env}
+      MINIO_ENDPOINT: rustfs:9000
+      MINIO_SECURE: "false"
+      MINIO_BUCKET: ${MINIO_BUCKET:-harajuku-public}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?Define MINIO_ACCESS_KEY en .env}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?Define MINIO_SECRET_KEY en .env}
+      MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-26214400}
+    depends_on:
+      db:
+        condition: service_healthy
+      rustfs:
+        condition: service_healthy
+    networks:
+      - app_network
+
   publisher:
     build:
       context: .

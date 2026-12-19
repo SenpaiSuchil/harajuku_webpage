@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Hero{% endblock %}
+{% block content %}
+<h1>Hero de la portada</h1>
+<p class="hint">Las imágenes grandes de la página de inicio, en orden de slot (1, 2, 3…).</p>
+
+{% if heroes %}
+<div class="gallery" style="margin:1rem 0 1.5rem">
+  {% for h in heroes %}
+  <div class="card">
+    <img src="{{ url_for('media', object_key=h.object_key) }}" alt="{{ h.alt_text }}" loading="lazy">
+    <p><strong>Slot {{ h.sort_order }}</strong>
+      <span class="pill {{ 'on' if h.is_enabled else 'off' }}">{{ 'Visible' if h.is_enabled else 'Oculta' }}</span></p>
+    <p class="small">{{ h.alt_text }}</p>
+    <form method="post" action="{{ url_for('hero_toggle', media_id=h.media_id) }}" style="display:inline">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <button class="secondary">{{ 'Ocultar' if h.is_enabled else 'Mostrar' }}</button>
+    </form>
+    <form method="post" action="{{ url_for('hero_remove', media_id=h.media_id) }}" style="display:inline"
+          data-confirm="¿Quitar esta imagen del hero? Si no se usa en otro lugar, se borra.">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <button class="danger">Quitar</button>
+    </form>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<p class="hint">El hero está vacío.</p>
+{% endif %}
+
+<form method="post" enctype="multipart/form-data" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+  <h2 style="margin-top:0">Poner una imagen en un slot</h2>
+  <p class="hint">Si el slot ya tiene imagen, se reemplaza.</p>
+  <div class="grid">
+    <div>
+      <label for="slot">Slot</label>
+      <input type="number" id="slot" name="slot" min="0" value="{{ (heroes | map(attribute='sort_order') | max + 1) if heroes else 1 }}" required>
+    </div>
+    <div>
+      <label for="cover">Subir imagen nueva</label>
+      <input type="file" id="cover" name="cover" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" data-preview="hero-preview">
+      <label for="alt_text">Texto alternativo</label>
+      <input type="text" id="alt_text" name="alt_text">
+    </div>
+    <div>
+      <label for="media_id">…o usar una foto ya subida</label>
+      <select id="media_id" name="media_id">
+        <option value="">—</option>
+        {% for m in media %}<option value="{{ m.id }}">{{ m.alt_text[:60] }} ({{ m.object_key.split('/')[0] }})</option>{% endfor %}
+      </select>
+      <img id="hero-preview" class="thumb big" alt="" hidden>
+    </div>
+  </div>
+  <label class="inline"><input type="checkbox" name="is_enabled" checked> Visible</label>
+  <div class="footer-actions"><button>Guardar en el hero</button></div>
+</form>
+{% endblock %}

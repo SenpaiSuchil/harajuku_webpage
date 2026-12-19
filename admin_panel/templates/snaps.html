@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Snap{% endblock %}
+{% block content %}
+<h1>Sesiones Snap <a class="btn" href="{{ url_for('snap_new') }}">+ Nueva sesión</a></h1>
+{% if snaps %}
+<table>
+  <tr><th></th><th>Título</th><th>Fecha</th><th>Lugar</th><th>Fotos</th><th>Estado</th><th></th></tr>
+  {% for s in snaps %}
+  <tr>
+    <td>{% if s.cover_key %}<img class="thumb" src="{{ url_for('media', object_key=s.cover_key) }}" alt="" loading="lazy">{% endif %}</td>
+    <td><a href="{{ url_for('snap_edit', snap_id=s.id) }}">{{ s.title }}</a><div class="small">{{ s.slug }}</div></td>
+    <td>{{ s.occurred_on.strftime('%d/%m/%Y') if s.occurred_on }}</td>
+    <td>{{ s.location or '' }}</td>
+    <td>{{ s.photo_count if s.photo_count is not none }}</td>
+    <td>
+      <span class="pill {{ 'on' if s.is_published else 'off' }}">{{ 'Publicado' if s.is_published else 'Borrador' }}</span>
+      {% if s.is_featured %}<span class="pill">Destacado</span>{% endif %}
+    </td>
+    <td class="actions">
+      <a class="btn secondary" href="{{ url_for('snap_edit', snap_id=s.id) }}">Editar</a>
+      <form method="post" action="{{ url_for('snap_delete', snap_id=s.id) }}"
+            data-confirm="¿Eliminar la sesión «{{ s.title }}»? Esto no se puede deshacer.">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <button class="danger">Eliminar</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="hint">Aún no hay sesiones.</p>
+{% endif %}
+{% endblock %}

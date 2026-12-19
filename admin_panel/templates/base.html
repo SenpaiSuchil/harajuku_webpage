@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block title %}Admin{% endblock %} · Harajuku GDL</title>
+  <style>
+    :root { --ink:#1f1a24; --muted:#6b6375; --line:#e4dce9; --bg:#faf7fc; --accent:#c2407a; --ok:#1f7a4d; --err:#b3261e; }
+    * { box-sizing: border-box; }
+    body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+    header { background:var(--ink); color:#fff; padding:.7rem 1.2rem; display:flex; gap:1.2rem; align-items:center; flex-wrap:wrap; }
+    header strong { margin-right:auto; }
+    header a { color:#fff; text-decoration:none; opacity:.8; }
+    header a.active, header a:hover { opacity:1; text-decoration:underline; }
+    header form { margin:0; }
+    main { max-width:1100px; margin:1.5rem auto; padding:0 1rem; }
+    h1 { font-size:1.4rem; margin:0 0 1rem; display:flex; gap:1rem; align-items:center; flex-wrap:wrap; }
+    h2 { font-size:1.1rem; margin:1.6rem 0 .6rem; }
+    .flash { padding:.6rem .9rem; border-radius:6px; margin-bottom:.6rem; }
+    .flash.ok { background:#e3f4ea; color:var(--ok); }
+    .flash.error { background:#fbe7e6; color:var(--err); }
+    .btn, button { display:inline-block; font:inherit; padding:.45rem .9rem; border-radius:6px; border:1px solid var(--accent);
+      background:var(--accent); color:#fff; text-decoration:none; cursor:pointer; }
+    .btn.secondary, button.secondary { background:#fff; color:var(--accent); }
+    button.danger { background:#fff; color:var(--err); border-color:var(--err); }
+    button.link { background:none; border:none; color:#fff; padding:0; opacity:.8; }
+    table { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+    th, td { padding:.55rem .7rem; border-bottom:1px solid var(--line); text-align:left; vertical-align:middle; }
+    th { background:#f3edf6; font-weight:600; font-size:.85rem; }
+    td.actions { white-space:nowrap; text-align:right; }
+    td.actions form { display:inline; }
+    .thumb { width:64px; height:64px; object-fit:cover; border-radius:6px; background:#eee; display:block; }
+    .thumb.big { width:220px; height:auto; max-height:220px; }
+    .pill { font-size:.75rem; padding:.1rem .5rem; border-radius:99px; background:#eee; }
+    .pill.on { background:#e3f4ea; color:var(--ok); }
+    .pill.off { background:#f1eef3; color:var(--muted); }
+    .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:1.1rem 1.2rem; margin-bottom:1rem; }
+    label { display:block; font-weight:600; margin:.8rem 0 .25rem; }
+    label.inline { display:inline-flex; gap:.4rem; align-items:center; font-weight:400; margin-right:1.2rem; }
+    input[type=text], input[type=url], input[type=password], input[type=number], input[type=date],
+    input[type=datetime-local], select, textarea { width:100%; font:inherit; padding:.45rem .6rem; border:1px solid #cfc5d6; border-radius:6px; background:#fff; }
+    textarea { min-height:7rem; }
+    textarea.body { min-height:16rem; }
+    .hint { color:var(--muted); font-size:.85rem; margin:.2rem 0 0; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:0 1rem; }
+    .credits { display:grid; grid-template-columns:160px 1fr 1fr; gap:.4rem; }
+    .gallery { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:1rem; }
+    .gallery .card { padding:.6rem; }
+    .gallery img { width:100%; height:160px; object-fit:cover; border-radius:6px; background:#eee; }
+    .small { font-size:.8rem; color:var(--muted); word-break:break-all; }
+    .footer-actions { display:flex; gap:.8rem; margin-top:1.2rem; }
+    [hidden] { display:none !important; }
+  </style>
+</head>
+<body>
+  {% if session.admin %}
+  <header>
+    <strong>Harajuku GDL · Admin</strong>
+    <a href="{{ url_for('entries') }}" class="{{ 'active' if request.endpoint.startswith('entr') }}">Fashion / Beauty</a>
+    <a href="{{ url_for('snaps') }}" class="{{ 'active' if request.endpoint.startswith('snap') }}">Snap</a>
+    <a href="{{ url_for('hero') }}" class="{{ 'active' if request.endpoint.startswith('hero') }}">Hero (portada)</a>
+    <a href="{{ url_for('media_library') }}" class="{{ 'active' if request.endpoint.startswith('media') }}">Fotos</a>
+    <form method="post" action="{{ url_for('logout') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <button class="link">Salir</button>
+    </form>
+  </header>
+  {% endif %}
+  <main>
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <div class="flash {{ category }}">{{ message }}</div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+  <script>
+    // Pide confirmación en cualquier formulario con data-confirm.
+    document.addEventListener("submit", function (event) {
+      var message = event.target.getAttribute("data-confirm");
+      if (message && !window.confirm(message)) event.preventDefault();
+    });
+    // Vista previa de la imagen elegida.
+    document.addEventListener("change", function (event) {
+      var input = event.target;
+      if (input.type !== "file" || !input.dataset.preview) return;
+      var img = document.getElementById(input.dataset.preview);
+      if (input.files && input.files[0]) { img.src = URL.createObjectURL(input.files[0]); img.hidden = false; }
+    });
+    // Slug automático a partir del título mientras el slug no se haya editado a mano.
+    (function () {
+      var title = document.querySelector("[data-slug-source]");
+      var slug = document.querySelector("[data-slug-target]");
+      if (!title || !slug) return;
+      var touched = slug.value !== "";
+      slug.addEventListener("input", function () { touched = true; });
+      title.addEventListener("input", function () {
+        if (touched) return;
+        slug.value = title.value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+      });
+    })();
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

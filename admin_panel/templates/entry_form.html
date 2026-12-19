@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Editar' if entry_id else 'Nueva' }} entrada{% endblock %}
+{% block content %}
+<h1>{{ 'Editar entrada' if entry_id else 'Nueva entrada' }}</h1>
+<form method="post" enctype="multipart/form-data">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+
+  <div class="card">
+    <div class="grid">
+      <div>
+        <label for="section">Sección</label>
+        <select id="section" name="section">
+          {% for key, label in sections.items() %}
+            <option value="{{ key }}" {{ 'selected' if v.section == key }}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="kind">Tipo</label>
+        <select id="kind" name="kind">
+          {% for section, kinds in allowed_kinds.items() %}
+            {% for kind in kinds %}
+              <option value="{{ kind }}" data-section="{{ section }}" {{ 'selected' if v.kind == kind and v.section == section }}>{{ kind_labels.get(kind, kind) }}</option>
+            {% endfor %}
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="published_at">Fecha de publicación</label>
+        <input type="datetime-local" id="published_at" name="published_at" value="{{ v.published_at }}" required>
+        <p class="hint">Hora de Guadalajara. Una fecha futura la mantiene oculta hasta ese momento.</p>
+      </div>
+    </div>
+
+    <label for="title">Título</label>
+    <input type="text" id="title" name="title" value="{{ v.title }}" required data-slug-source>
+
+    <label for="slug">Slug (parte final de la URL)</label>
+    <input type="text" id="slug" name="slug" value="{{ v.slug }}" pattern="[a-z0-9]+(-[a-z0-9]+)*" data-slug-target>
+    <p class="hint">Se genera solo desde el título. Si cambias el slug de algo publicado, su enlace anterior deja de funcionar.</p>
+
+    <label for="excerpt">Resumen</label>
+    <textarea id="excerpt" name="excerpt" rows="2" style="min-height:4rem" required>{{ v.excerpt }}</textarea>
+    <p class="hint">1–2 frases. Se ve en la tarjeta y al inicio del artículo.</p>
+
+    <label for="body">Texto del artículo</label>
+    <textarea id="body" name="body" class="body">{{ v.body }}</textarea>
+    <p class="hint">Escribe normal: deja una línea en blanco entre párrafos. Empieza una línea con <code>## </code> para un subtítulo. (También acepta HTML.)</p>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">Imagen de portada</h2>
+    <div class="grid">
+      <div>
+        {% if v.cover_key %}
+          <img class="thumb big" src="{{ url_for('media', object_key=v.cover_key) }}" alt="">
+          <p class="hint">Imagen actual. Elige otra para reemplazarla.</p>
+          {% if entry_id %}<label class="inline"><input type="checkbox" name="remove_cover"> Quitar la portada</label>{% endif %}
+        {% endif %}
+        <img id="cover-preview" class="thumb big" alt="" hidden>
+      </div>
+      <div>
+        <label for="cover">Archivo (JPG, PNG, WEBP)</label>
+        <input type="file" id="cover" name="cover" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" data-preview="cover-preview">
+        <label for="cover_alt">Texto alternativo</label>
+        <input type="text" id="cover_alt" name="cover_alt" value="{{ v.cover_alt }}" placeholder="Ej.: Chica con coord lolita rosa en el Parque Rojo">
+        <p class="hint">Describe lo que se ve, para personas que no pueden ver la imagen.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="grid">
+      <div>
+        <label for="author_name">Autor(a)</label>
+        <input type="text" id="author_name" name="author_name" value="{{ v.author_name }}">
+      </div>
+      <div>
+        <label for="category">Categoría</label>
+        <input type="text" id="category" name="category" value="{{ v.category }}" placeholder="Ej.: Lolita">
+        <p class="hint">Crea el filtro de categoría en la sección.</p>
+      </div>
+      <div>
+        <label for="tags">Etiquetas</label>
+        <input type="text" id="tags" name="tags" value="{{ v.tags }}" placeholder="lolita, coord, gdl">
+        <p class="hint">Separadas por comas.</p>
+      </div>
+    </div>
+
+    <div id="beauty-fields" class="grid">
+      <div>
+        <label for="brand_name">Marca (Beauty)</label>
+        <input type="text" id="brand_name" name="brand_name" value="{{ v.brand_name }}">
+      </div>
+      <div>
+        <label for="price_amount">Precio en MXN (Beauty)</label>
+        <input type="text" id="price_amount" name="price_amount" value="{{ v.price_amount }}" inputmode="decimal" placeholder="280">
+      </div>
+      <div>
+        <label for="price_qualifier">Tipo de precio</label>
+        <select id="price_qualifier" name="price_qualifier">
+          <option value="exact" {{ 'selected' if v.price_qualifier != 'from' }}>Precio exacto</option>
+          <option value="from" {{ 'selected' if v.price_qualifier == 'from' }}>«desde …»</option>
+        </select>
+      </div>
+    </div>
+
+    <label>Créditos</label>
+    <div class="credits">
+      {% for i in range(credit_rows) %}
+        {% set c = v.credits[i] if v.credits and i < v.credits | length else {} %}
+        <select name="credit_role_{{ i }}" aria-label="Rol {{ i + 1 }}">
+          {% for role, label in credit_roles.items() %}
+            <option value="{{ role }}" {{ 'selected' if c.role == role }}>{{ label }}</option>
+          {% endfor %}
+          {% if c.role and c.role not in credit_roles %}<option value="{{ c.role }}" selected>{{ c.role }}</option>{% endif %}
+        </select>
+        <input type="text" name="credit_name_{{ i }}" value="{{ c.name }}" placeholder="Nombre o @usuario" aria-label="Nombre {{ i + 1 }}">
+        <input type="url" name="credit_url_{{ i }}" value="{{ c.url }}" placeholder="https://instagram.com/…" aria-label="Enlace {{ i + 1 }}">
+      {% endfor %}
+    </div>
+    <p class="hint">Deja el nombre vacío en las filas que no uses.</p>
+  </div>
+
+  <div class="card">
+    <label class="inline"><input type="checkbox" name="is_published" {{ 'checked' if v.is_published }}> Publicado (visible en el sitio)</label>
+    <label class="inline"><input type="checkbox" name="is_featured" {{ 'checked' if v.is_featured }}> Destacado (arriba de la sección)</label>
+  </div>
+
+  <div class="footer-actions">
+    <button>Guardar</button>
+    <a class="btn secondary" href="{{ url_for('entries') }}">Cancelar</a>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+  (function () {
+    var section = document.getElementById("section");
+    var kind = document.getElementById("kind");
+    var beauty = document.getElementById("beauty-fields");
+    function sync() {
+      var current = section.value, firstVisible = null, selectedVisible = false;
+      Array.prototype.forEach.call(kind.options, function (option) {
+        var visible = option.dataset.section === current;
+        option.hidden = !visible; option.disabled = !visible;
+        if (visible && !firstVisible) firstVisible = option;
+        if (visible && option.selected) selectedVisible = true;
+      });
+      if (!selectedVisible && firstVisible) firstVisible.selected = true;
+      beauty.hidden = current !== "beauty";
+    }
+    section.addEventListener("change", sync);
+    sync();
+  })();
+</script>
+{% endblock %}

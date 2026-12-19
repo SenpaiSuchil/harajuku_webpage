@@ -92,29 +92,68 @@ El bootstrap no borra filas. Actualiza las contraseñas de los dos roles editori
 
 **Instalaciones antiguas con `trust`:** cambiar `POSTGRES_INITDB_ARGS` no modifica un `pg_hba.conf` ya existente. Antes de habilitar el puerto administrativo de PostgreSQL, revisa `pg_hba_file_rules`, sustituye las reglas `trust` por `scram-sha-256` y comprueba todas las conexiones. No reinicies la autenticación sin backup y URLs verificadas.
 
-## 3. Activar o desactivar el acceso administrativo
+## 3. Modo admin y panel web (forma recomendada de cargar contenido)
+
+El panel web (`admin_panel/`) permite crear, editar y eliminar entradas de Fashion/Beauty, sesiones Snap, el hero de la portada y fotos, subiendo las imágenes desde el navegador de tu PC. No hace falta copiar nada al servidor.
+
+- Solo existe mientras el modo admin está activo (contenedor `harajuku_admin`, definido en `docker-compose.admin.yml`).
+- Escucha solo en `127.0.0.1:8100` **del servidor**: se llega únicamente por túnel SSH. No pasa por Cloudflare ni queda en Internet.
+- Pide `ADMIN_PANEL_PASSWORD` (mínimo 12 caracteres; agrégala a `.env`, p. ej. `openssl rand -hex 16`). Usa el rol `harajuku_admin`; el sitio público sigue siendo de solo lectura.
+- Crea el bucket privado la primera vez que subes una imagen. Las claves son `fashion/<slug>/<sha256>.jpg`, `beauty/…`, `snap/<slug>/…` y `hero/…`.
+- Al reemplazar una portada o eliminar una entrada, sesión o imagen del hero, la imagen anterior se borra del bucket si ya nadie la usa. La página **Fotos** lista todo y permite borrar cualquier imagen.
+
+**1. Encender** (en el servidor, por SSH):
+
+```bash
+cd /ruta/al/repo && git pull
+sh scripts/admin-mode.sh on
+```
+
+**2. Abrir el túnel** desde tu PC (PowerShell o terminal; deja la ventana abierta):
+
+```bash
+ssh -N -L 8100:127.0.0.1:8100 -L 19001:127.0.0.1:9001 -L 15432:127.0.0.1:15432 tu_usuario@IP_DEL_SERVIDOR
+```
+
+**3. Usar** el panel en `http://127.0.0.1:8100` desde el navegador de tu PC. Escribe los textos normalmente: una línea en blanco separa párrafos y `## ` al inicio de una línea crea un subtítulo. Desmarca «Publicado» para guardar un borrador.
+
+**4. Apagar** al terminar (cierra el panel y los puertos), y luego cierra el túnel con Ctrl+C:
+
+```bash
+sh scripts/admin-mode.sh off
+```
+
+`sh scripts/admin-mode.sh status` dice si está encendido. El sitio público no se reinicia; `db` y `rustfs` se recrean unos segundos al cambiar de modo.
+
+Nota: Snap guarda una portada y el número de fotos por sesión (el esquema actual no tiene galería).
+
+### Toggle manual (lo que hace `admin-mode.sh`)
 
 El “toggle” es el archivo override; el Compose normal permanece privado.
 
 Activar en el servidor:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.admin.yml up -d db rustfs
+docker compose -f docker-compose.yml -f docker-compose.admin.yml up -d --build db rustfs admin
 docker compose ps
 ```
 
 Esto publica, solo en `127.0.0.1` del servidor:
 
+- Panel admin: `8100`.
 - PostgreSQL: `15432`.
 - API RustFS: `9000`.
 - Consola RustFS: `9001`.
 
-Desactivar y volver a la configuración sin esos puertos:
+Desactivar y volver a la configuración sin esos puertos (primero quita el panel: el Compose normal no lo conoce y lo dejaría encendido):
 
 ```bash
+docker compose -f docker-compose.yml -f docker-compose.admin.yml rm -s -f admin
 docker compose up -d db rustfs
 docker compose ps
 ```
+
+Con el override activo, cualquier comando `-f docker-compose.admin.yml` (también `publisher`) exige `ADMIN_PANEL_PASSWORD` en `.env`.
 
 No cambies `ADMIN_BIND_ADDRESS` a `0.0.0.0`. Para trabajar desde tu PC, mantén esta terminal SSH abierta:
 
